@@ -9,7 +9,20 @@ export type SeedFixtures = {
   iter_run_id: string;
   deletion_run_id: string;
   iter_name: string;
+  /** Fresh per seed call: a pending iter run Cancel applies to. */
+  pending_iter_run_id: string;
+  /** Fresh per seed call: a completed iter run. */
+  completed_iter_run_id: string;
+  /** Fresh per seed call: a queued deletion with a reason and ticket. */
+  request_deletion_run_id: string;
+  /** Fresh per seed call: a failed deletion with a stored failure. */
+  failed_deletion_run_id: string;
+  /** Fresh per seed call: a throwaway user record to delete. */
+  deletable_entity_id: string;
 };
+
+/** Schema in the lab host with one registered iter (`LabNoopIter`). */
+export const ITER_LAB_SCHEMA = "iter_note";
 
 /** All Valence Help inventory keys — seed as seen so non-tour specs stay quiet. */
 const VALENCE_HELP_STEPS_SEEN = [

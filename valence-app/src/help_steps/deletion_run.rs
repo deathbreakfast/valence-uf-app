@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceDeletionRunIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletion-run-intro",
-        "A deletion run removes one record and any dependent rows linked through foreign keys. The header shows run id, schema, and status.",
+        "One request to remove a record and everything that goes with it, from request to done.",
         None,
         &[],
     )
@@ -37,7 +37,7 @@ pub fn ValenceDeletionRunIntroHelp() -> impl IntoView {
 pub fn ValenceDeletionRunProgressHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletion-run-progress",
-        "Progress shows how many cascade steps have finished. While status is Running, the bar advances as each dependent row is cleaned up.",
+        "The stepper shows where the request is; the facts say who asked, why, and the date it must finish by.",
         None,
         &[],
     )
@@ -47,7 +47,7 @@ pub fn ValenceDeletionRunProgressHelp() -> impl IntoView {
 #[help_spotlight_step(
     route = "/valence/schema/:schema_name/deletion/:run_id",
     feature_highlight = "valence-deletion-run-cancel",
-    title = "Cancel run",
+    title = "Cancel or retry",
     spotlight = "valence-deletion-run-cancel",
     position = "top",
     order = 30
@@ -56,8 +56,8 @@ pub fn ValenceDeletionRunProgressHelp() -> impl IntoView {
 pub fn ValenceDeletionRunCancelHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletion-run-cancel",
-        "Cancel stops an in-flight deletion after the current step completes. Use it when a cascade was queued by mistake.",
-        Some("Cancel requires admin permission on mutating server functions."),
+        "Cancelling stops before the next step; records already removed stay removed. A failed run can retry just its failed steps.",
+        Some("Both need ValenceAdmin. Cancelling asks for a reason, shown on this page."),
         &[],
     )
 }
@@ -66,7 +66,7 @@ pub fn ValenceDeletionRunCancelHelp() -> impl IntoView {
 #[help_spotlight_step(
     route = "/valence/schema/:schema_name/deletion/:run_id",
     feature_highlight = "valence-deletion-run-steps",
-    title = "Cascade steps",
+    title = "Every step",
     spotlight = "valence-deletion-run-steps",
     position = "top",
     order = 40
@@ -75,8 +75,8 @@ pub fn ValenceDeletionRunCancelHelp() -> impl IntoView {
 pub fn ValenceDeletionRunStepsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletion-run-steps",
-        "Each step is one row removed in the cascade — schema, record id, and outcome.",
-        Some("Scan steps when a deletion stalls to see which dependent record blocked progress."),
+        "Every record the run touches, in the order Valence works through them.",
+        Some("Record ids are cut to six characters for people without ValenceAdmin."),
         &[],
     )
 }
@@ -85,7 +85,7 @@ pub fn ValenceDeletionRunStepsHelp() -> impl IntoView {
 #[help_spotlight_step(
     route = "/valence/schema/:schema_name/deletion/:run_id",
     feature_highlight = "valence-deletion-run-back",
-    title = "Back to deletions",
+    title = "Back to the list",
     spotlight = "valence-deletion-run-back",
     position = "top",
     order = 50
@@ -94,7 +94,7 @@ pub fn ValenceDeletionRunStepsHelp() -> impl IntoView {
 pub fn ValenceDeletionRunBackHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletion-run-back",
-        "Back returns to the deletions list or schema page so you can pick another run or queue a new delete.",
+        "The trail leads back to the full list of deletions.",
         None,
         &[],
     )

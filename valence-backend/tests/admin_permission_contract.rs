@@ -41,7 +41,7 @@ fn valence_admin_permission_name_happy_path() {
 
 #[test]
 fn valence_admin_server_fns_lists_all_mutators_happy_path() {
-    assert_eq!(VALENCE_ADMIN_SERVER_FNS.len(), 6);
+    assert_eq!(VALENCE_ADMIN_SERVER_FNS.len(), 7);
     for name in [
         "start_iter_run",
         "run_iter_on_entity",
@@ -49,6 +49,7 @@ fn valence_admin_server_fns_lists_all_mutators_happy_path() {
         "delete_entity_queue",
         "cancel_deletion_run",
         "save_storage_settings",
+        "retry_deletion_steps",
     ] {
         assert!(
             is_valence_admin_server_fn(name),

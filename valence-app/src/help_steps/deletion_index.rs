@@ -18,8 +18,8 @@ use super::help_stack;
 pub fn ValenceDeletionsIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletions-intro",
-        "Deletion runs remove records and their dependents in cascade. This page lists recent runs across schemas.",
-        Some("If the list is empty, no deletions are queued or finished yet."),
+        "Every request to remove records: who it's for, who asked and why, and the date it must finish by.",
+        Some("A deletion has 30 days to finish. Due by shows that date for each request."),
         &[],
     )
 }
@@ -37,12 +37,12 @@ pub fn ValenceDeletionsIntroHelp() -> impl IntoView {
 pub fn ValenceDeletionsListHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletions-list",
-        "Each row is one deletion run: schema, root record, and status. Scan status before opening detail.",
+        "Use the tabs to find runs that need you, and search by person, record or reason.",
         None,
         &[
-            "Running: cascade steps are still executing",
-            "Completed: root and dependents were removed",
-            "Failed / Canceled: stopped early — open detail for step errors",
+            "In progress: waiting to start or removing records",
+            "Failed: a step couldn't finish; the run page says what to do",
+            "Done: every record is gone",
         ],
     )
 }
@@ -60,7 +60,7 @@ pub fn ValenceDeletionsListHelp() -> impl IntoView {
 pub fn ValenceDeletionsOpenHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-deletions-open",
-        "Click a row to open the deletion run page: progress, cascade steps, and cancel for in-flight work.",
+        "Open a request to follow it step by step, see what gets removed, and what Valence doesn't reach.",
         None,
         &[],
     )

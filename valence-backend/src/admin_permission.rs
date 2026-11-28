@@ -17,6 +17,7 @@ pub const VALENCE_ADMIN_SERVER_FNS: &[&str] = &[
     "delete_entity_queue",
     "cancel_deletion_run",
     "save_storage_settings",
+    "retry_deletion_steps",
 ];
 
 /// Read-only server function names that also require `ValenceAdmin`.

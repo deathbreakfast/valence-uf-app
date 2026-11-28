@@ -51,6 +51,7 @@ mod iters;
 mod my_data;
 mod schemas;
 mod storage;
+mod session;
 mod traits;
 mod types;
 
@@ -75,15 +76,17 @@ pub use data_uses::{
     DATA_USE_CATALOG_NOT_INSTALLED,
 };
 pub use deletions::{
-    cancel_deletion_run, get_deletion_run, list_deletion_run_steps, list_deletion_runs,
+    cancel_deletion_run, delete_entity_queue, get_deletion_plan_preview, get_deletion_run,
+    get_deletion_run_failure, get_deletion_run_summary, list_deletion_run_steps,
+    list_deletion_runs, list_deletion_runs_page, retry_deletion_steps, DeletionCancelResult,
+    DeletionFailureView, DeletionPlanPreview, DeletionRunDetail, DeletionSummaryRow,
 };
 pub use entities::{
-    delete_entity_queue, get_entity_ownership_transfers, get_entity_privacy_evaluation,
-    get_entity_view,
+    get_entity_ownership_transfers, get_entity_privacy_evaluation, get_entity_view,
 };
 pub use iters::{
-    cancel_iter_run, get_iter_run, get_schema_iters, list_iter_run_batches, list_iter_run_errors,
-    list_iter_runs, run_iter_on_entity,
+    cancel_iter_run, get_iter_run, get_schema_iters, host_can_run_iters, list_iter_run_batches,
+    list_iter_run_errors, list_iter_runs, run_iter_on_entity, IterRunDetail,
 };
 pub use my_data::{download_my_data, get_my_data, MyData, MyDataRecord, MyDataSchema};
 pub use schemas::{
@@ -91,6 +94,7 @@ pub use schemas::{
     search_schema_or_id, SearchOutcome,
 };
 pub use storage::{get_my_storage, get_site_storage, get_storage_settings, save_storage_settings};
+pub use session::viewer_is_valence_admin;
 pub use traits::{get_trait, get_traits, get_traits_page};
 pub use types::{
     DataUseRow, EntityView, ForeignKeyRef, Schema, SchemaEdge, SchemaField, SchemaMeta,
@@ -113,12 +117,16 @@ pub(crate) use dashboard::{
     is_permission_error, DashboardChartPoint, DashboardChartSeries, DashboardErrorSlice,
     DashboardPlatformHeadline, DashboardStatCard,
 };
-pub(crate) use deletions::list_deletion_runs_for_schema;
+pub(crate) use deletions::{
+    deletion_run_is_active, deletion_status_label, list_deletion_runs_for_schema,
+};
 pub(crate) use iters::{
-    evaluate_iter_for_entity, list_recent_iter_runs_for_schema, start_iter_run,
+    evaluate_iter_for_entity, iter_rows_done, iter_run_is_active, list_recent_iter_runs_for_schema,
+    start_iter_run,
 };
 pub(crate) use my_data::DownloadMyData;
 pub(crate) use schemas::SearchSchemaOrId;
+pub(crate) use session::{provide_viewer_admin, short_id, use_viewer_admin};
 pub(crate) use types::{
     DeletionRequest, EntityPrivacyEvalCardData, EntityRecord, InverseConnectionData,
     InverseSchemaConnection, Owner, OwnershipTransferRow, SampleRecord, SchemaConnection,

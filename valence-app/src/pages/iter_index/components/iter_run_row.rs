@@ -3,8 +3,9 @@ use leptos_router::components::A;
 use leptos_router::hooks::use_navigate;
 
 use crate::server::IterRunSummary;
-use orbital::components::{Caption1, Text, TextTag};
+use orbital::components::{Text, TextTag};
 use orbital::primitives::*;
+use uf_product::primitives::Timestamp;
 
 use super::IterRunStatusBadge;
 
@@ -20,7 +21,11 @@ fn format_progress(processed_rows: i64, total_rows: i64) -> String {
     if total_rows == 0 {
         "—".to_string()
     } else {
-        format!("{processed_rows}/{total_rows}")
+        format!(
+            "{} of {}",
+            crate::pages::iter_run::thousands(processed_rows),
+            crate::pages::iter_run::thousands(total_rows)
+        )
     }
 }
 
@@ -80,7 +85,7 @@ pub fn IterRunRow(
             })}
             <TableCell><IterRunStatusBadge status=run.status.clone() /></TableCell>
             <TableCell>{progress}</TableCell>
-            <TableCell><Caption1>{run.created_at.clone()}</Caption1></TableCell>
+            <TableCell><Timestamp value=run.created_at.clone() /></TableCell>
         </TableRow>
     }
 }

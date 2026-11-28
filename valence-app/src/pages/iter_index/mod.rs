@@ -1,6 +1,6 @@
 mod components;
 
-pub use components::IterRunRow;
+pub use components::{IterRunRow, IterRunStatusBadge};
 
 use leptos::prelude::*;
 use orbital::components::{Caption1, ContentContainer, SpacingSize, Title3};

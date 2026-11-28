@@ -18,8 +18,8 @@ use super::help_stack;
 pub fn ValenceItersIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iters-intro",
-        "Iter runs are batch jobs that walk records across schemas. This page lists recent runs so you can audit progress without opening each schema.",
-        Some("If the list is empty, no iters have run yet."),
+        "Every iter run on this host, newest first, so you can check progress without opening each schema.",
+        Some("Admins start iters from a schema's Iters card; everyone signed in can follow them here."),
         &[],
     )
 }
@@ -37,12 +37,12 @@ pub fn ValenceItersIntroHelp() -> impl IntoView {
 pub fn ValenceItersListHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iters-list",
-        "Each row is one iter run: schema, status, and counters. Compare status chips before you open detail.",
+        "Status and progress show which runs still need attention. Times are in your timezone; hover one for UTC.",
         None,
         &[
-            "Running: work is still in progress",
-            "Completed: every planned record was touched",
-            "Failed / Canceled: stopped early — open detail for errors",
+            "Processing: workers are changing rows",
+            "Completed: every planned row was handled",
+            "Failed or Cancelled: stopped early; open the run for its row errors",
         ],
     )
 }
@@ -60,7 +60,7 @@ pub fn ValenceItersListHelp() -> impl IntoView {
 pub fn ValenceItersOpenHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iters-open",
-        "Click a row to open the iter run page: progress, errors, batches, and cancel for in-flight work.",
+        "Open a run to see its counters, the time left at the current rate, its row errors and its batches.",
         None,
         &[],
     )

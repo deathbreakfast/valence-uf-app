@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceIterRunIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-intro",
-        "An iter run is one batch pass over records in a schema. The header shows run id, schema, and current status.",
+        "One pass of an iter over a schema's rows, with who started it. The trail above leads back to the schema and the iter list.",
         None,
         &[],
     )
@@ -37,13 +37,12 @@ pub fn ValenceIterRunIntroHelp() -> impl IntoView {
 pub fn ValenceIterRunStatsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-stats",
-        "These four numbers summarize how far the batch has gotten.",
+        "Where every row ended up. Changed, Skipped and Failed add up to the rows handled so far.",
         None,
         &[
-            "Total: records the iter planned to touch",
-            "Processed: records finished successfully",
-            "Skipped: records intentionally left alone",
-            "Failed: records that hit an error",
+            "Changed: the iter wrote new values",
+            "Skipped: the iter left the row alone",
+            "Failed: the row has an entry under Row errors",
         ],
     )
 }
@@ -61,7 +60,7 @@ pub fn ValenceIterRunStatsHelp() -> impl IntoView {
 pub fn ValenceIterRunProgressHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-progress",
-        "The progress bar and percentage show how much of the batch is done. While status is Running, these values update as work continues.",
+        "While the run is active the page refreshes every two seconds, and the time left is worked out from the pace so far.",
         None,
         &[],
     )
@@ -80,8 +79,8 @@ pub fn ValenceIterRunProgressHelp() -> impl IntoView {
 pub fn ValenceIterRunCancelHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-cancel",
-        "Cancel stops an in-flight iter after the current batch finishes. Use it when a run is stuck or no longer needed.",
-        Some("Cancel requires admin permission on mutating server functions."),
+        "Cancelling lets workers finish the batch they hold, then stop. Rows already changed keep their values; nothing is rolled back.",
+        Some("Only ValenceAdmin can cancel, and only while the run is pending or processing."),
         &[],
     )
 }
@@ -99,8 +98,8 @@ pub fn ValenceIterRunCancelHelp() -> impl IntoView {
 pub fn ValenceIterRunErrorsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-errors",
-        "When individual records fail, each error row shows which id broke and why.",
-        Some("Fix the underlying issue, then start a fresh iter if you need to retry the batch."),
+        "Each failed row links to its record. Errors name the field and the rule, never the stored value.",
+        Some("Fix the cause, then start the iter again; it skips rows it already changed."),
         &[],
     )
 }
@@ -118,8 +117,8 @@ pub fn ValenceIterRunErrorsHelp() -> impl IntoView {
 pub fn ValenceIterRunBatchesHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-iter-run-batches",
-        "Batches split the iter into chunks for parallel work. Each row shows batch size, timing, and outcome.",
-        Some("Use batches to see whether failures cluster in one chunk or spread across the run."),
+        "Workers take rows in batches. Failures bunched in one batch usually point at a run of bad data rather than the iter.",
+        None,
         &[],
     )
 }
