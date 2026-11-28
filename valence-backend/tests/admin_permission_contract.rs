@@ -85,10 +85,13 @@ fn server_rs_mutators_carry_valence_admin_macro_happy_path() {
 }
 
 /// The macro's permission check is what answers a non-admin with a `permission` error, so
-/// every site-wide storage fn must carry it.
+/// every admin-only read (site-wide storage, the deletion plan preview) must carry it.
 #[test]
-fn server_rs_site_storage_reads_carry_valence_admin_macro_happy_path() {
-    assert_eq!(VALENCE_ADMIN_READ_SERVER_FNS, ["get_site_storage"]);
+fn server_rs_admin_reads_carry_valence_admin_macro_happy_path() {
+    assert_eq!(
+        VALENCE_ADMIN_READ_SERVER_FNS,
+        ["get_site_storage", "get_deletion_plan_preview"]
+    );
     let src = valence_app_server_rs();
     for name in VALENCE_ADMIN_READ_SERVER_FNS {
         let macro_line = server_macro_line(&src, name);

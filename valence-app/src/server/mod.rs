@@ -50,8 +50,8 @@ mod entities;
 mod iters;
 mod my_data;
 mod schemas;
-mod storage;
 mod session;
+mod storage;
 mod traits;
 mod types;
 
@@ -93,8 +93,8 @@ pub use schemas::{
     get_schema, get_schema_privacy_policies, get_schema_samples, get_schemas, get_schemas_page,
     search_schema_or_id, SearchOutcome,
 };
-pub use storage::{get_my_storage, get_site_storage, get_storage_settings, save_storage_settings};
 pub use session::viewer_is_valence_admin;
+pub use storage::{get_my_storage, get_site_storage, get_storage_settings, save_storage_settings};
 pub use traits::{get_trait, get_traits, get_traits_page};
 pub use types::{
     DataUseRow, EntityView, ForeignKeyRef, Schema, SchemaEdge, SchemaField, SchemaMeta,

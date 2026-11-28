@@ -23,8 +23,10 @@ pub const VALENCE_ADMIN_SERVER_FNS: &[&str] = &[
 /// Read-only server function names that also require `ValenceAdmin`.
 ///
 /// They carry `#[uf_product_macros::server(permission = "ValenceAdmin")]` because they show
-/// the whole site (every schema's size and the biggest owners), not the viewer's own data.
-pub const VALENCE_ADMIN_READ_SERVER_FNS: &[&str] = &["get_site_storage"];
+/// more than the viewer's own data: the whole site (every schema's size and the biggest
+/// owners), or a record's deletion graph, which is read without read policies.
+pub const VALENCE_ADMIN_READ_SERVER_FNS: &[&str] =
+    &["get_site_storage", "get_deletion_plan_preview"];
 
 /// Returns whether `name` is a Valence mutating admin server function.
 pub fn is_valence_admin_server_fn(name: &str) -> bool {

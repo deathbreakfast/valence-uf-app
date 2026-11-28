@@ -648,7 +648,11 @@ pub async fn retry_deletion_steps(run_id: String) -> Result<u64, ServerFnError> 
 }
 
 /// What deleting a record would remove, grouped like the run page's "What gets removed".
-#[uf_product_macros::server]
+///
+/// Gated on ValenceAdmin: the deletion graph is read straight from the backends without read
+/// policies, so its per-table counts (and whether the id exists) are only for the people who
+/// can queue the deletion.
+#[uf_product_macros::server(permission = "ValenceAdmin")]
 pub async fn get_deletion_plan_preview(
     schema_name: String,
     entity_id: String,
@@ -657,9 +661,13 @@ pub async fn get_deletion_plan_preview(
     {
         use valence::deletion::dag::{DeletionAction, DeletionDag};
 
+        let ctx = higgs::Higgs::from_request().await?;
+        require_session(&ctx)?;
         validate_schema_name(&schema_name).map_err(super::helpers::validation_error)?;
         validate_entity_id(&entity_id).map_err(super::helpers::validation_error)?;
-        let v = super::helpers::viewer_valence().await?;
+        let v = ctx
+            .valence()
+            .map_err(|e| super::helpers::io_error(format!("{e}")))?;
         let Some(table) = resolve_schema_table_name(&schema_name) else {
             return Err(super::helpers::not_found_error("Unknown schema"));
         };
@@ -741,6 +749,8 @@ pub async fn delete_entity_queue(
                 "This record is already being deleted, or it's gone.",
             )
         })?;
+        // The pinned valence has no queue-with-request call yet, so the request details go on
+        // in a second write. If it fails, say plainly that the deletion is queued anyway.
         let due_at = chrono::Utc::now() + chrono::Duration::days(DELETION_DUE_DAYS);
         valence::deletion::DeletionService::merge_run(
             &run_id,
@@ -748,7 +758,11 @@ pub async fn delete_entity_queue(
             &v,
         )
         .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?;
+        .map_err(|e| {
+            super::helpers::io_error(format!(
+                "The deletion is queued as run {run_id}, but its reason wasn't saved: {e}"
+            ))
+        })?;
         Ok(run_id)
     }
     #[cfg(not(feature = "ssr"))]
