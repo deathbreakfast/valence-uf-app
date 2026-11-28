@@ -143,16 +143,17 @@ lepton-shell = { git = "https://github.com/unified-field-dev/lepton-uf-app", bra
 # Unify crates.io uf-valence / chronon / orbital onto the git tree
 # (avoids duplicate ThemeInjection / Valence / ScriptHandle types).
 [patch.crates-io]
-uf-valence = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-core = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-codegen = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-macros = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-telemetry = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-backend-mem = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-backend-sqlite = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-backend-sql = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-schema-dsl = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
-uf-valence-data-use-scan = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
+# TEMPORARY: the uf-valence lines below point at the deathbreakfast fork with the git patch at the end of this file.
+uf-valence = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-core = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-codegen = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-macros = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-telemetry = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-mem = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-sqlite = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-sql = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-schema-dsl = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-data-use-scan = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
 chronon-core = { git = "https://github.com/unified-field-dev/chronon", branch = "main" }
 chronon-executor = { git = "https://github.com/unified-field-dev/chronon", branch = "main" }
 chronon-scheduler = { git = "https://github.com/unified-field-dev/chronon", branch = "main" }
@@ -179,3 +180,18 @@ orbital-discussion = { git = "https://github.com/unified-field-dev/orbital", bra
 orbital-history = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
 orbital-markdown = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
 orbital-style = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
+
+# TEMPORARY: valence `get_entity_read` / `hidden_field_policies` live on the fork's main
+# until they reach unified-field-dev. Drop this section once upstream has them.
+[patch."https://github.com/unified-field-dev/valence"]
+uf-valence = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-core = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-macros = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-codegen = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-telemetry = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-mem = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-sqlite = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-backend-sql = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-schema-dsl = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+uf-valence-data-use-scan = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
+

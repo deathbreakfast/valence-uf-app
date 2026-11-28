@@ -24,7 +24,7 @@ pub fn SchemaDataUsesCard(schema_name: String) -> impl IntoView {
                     <DataUsesPanel
                         panel_id="valence-schema-data-uses"
                         title="Data uses"
-                        description="Why product code reads or changes rows in this schema."
+                        description="Why product code and this console read or change rows in this schema."
                         rows=rows
                         show_referenced=true
                     />

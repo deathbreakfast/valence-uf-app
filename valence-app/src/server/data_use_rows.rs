@@ -9,7 +9,7 @@ use leptos::prelude::ServerFnError;
 use valence::data_use::{ConnectionHopKind, DataUse, DataUseCatalog, DataUseTarget};
 
 use super::data_uses::DATA_USE_CATALOG_NOT_INSTALLED;
-use super::types::DataUseRow;
+use super::types::{DataUseReach, DataUseRow};
 
 static NOT_INSTALLED_LOGGED: AtomicBool = AtomicBool::new(false);
 
@@ -81,12 +81,96 @@ pub(crate) fn trait_rows(
         .collect()
 }
 
-/// Rows for `/valence/unscoped-uses`.
-pub(crate) fn unscoped_rows(entries: &[DataUse]) -> Vec<DataUseRow> {
+/// Purpose title of the console's inbound-connection read, the one Unscoped console
+/// use that reaches only schemas pointing at the open record.
+const INBOUND_PURPOSE_TITLE: &str = "**List records that point here.**";
+
+/// Whether `entry` was declared by this console rather than product code.
+fn is_console_entry(entry: &DataUse) -> bool {
+    entry.crate_name.replace('_', "-") == env!("CARGO_PKG_NAME")
+}
+
+/// Which schemas an Unscoped entry can reach.
+///
+/// The console's reads take the table at run time, so they reach every schema (the
+/// inbound-connection list reaches schemas pointing at the open record). Product rows
+/// reach the peer the catalog resolved for their connection hop, else the catalog
+/// doesn't say.
+fn unscoped_reach(entry: &DataUse) -> DataUseReach {
+    if is_console_entry(entry) {
+        if entry
+            .purpose
+            .trim_start()
+            .starts_with(INBOUND_PURPOSE_TITLE)
+        {
+            DataUseReach::Inbound
+        } else {
+            DataUseReach::Every
+        }
+    } else if let Some(peer) = entry.referenced_schema.as_ref() {
+        DataUseReach::Schemas(vec![peer.clone()])
+    } else {
+        DataUseReach::Undeclared
+    }
+}
+
+/// `Every` and `Inbound` can reach any schema with user data; named schemas only
+/// when one of them holds it.
+fn reach_holds_user_data(
+    reach: &DataUseReach,
+    all_schemas: &[String],
+    holds_user_data: &impl Fn(&str) -> bool,
+) -> bool {
+    match reach {
+        DataUseReach::Every | DataUseReach::Inbound => {
+            all_schemas.iter().any(|s| holds_user_data(s))
+        }
+        DataUseReach::Schemas(names) => names.iter().any(|s| holds_user_data(s)),
+        DataUseReach::Undeclared => false,
+    }
+}
+
+fn unscoped_row(
+    entry: &DataUse,
+    all_schemas: &[String],
+    holds_user_data: &impl Fn(&str) -> bool,
+) -> DataUseRow {
+    let mut row = to_row(entry, None, None, "");
+    row.can_reach = unscoped_reach(entry);
+    row.reaches_user_data = reach_holds_user_data(&row.can_reach, all_schemas, holds_user_data);
+    row.console = is_console_entry(entry);
+    row
+}
+
+/// Rows for `/valence/unscoped-uses`, each with the schemas it can reach.
+pub(crate) fn unscoped_rows(
+    entries: &[DataUse],
+    all_schemas: &[String],
+    holds_user_data: impl Fn(&str) -> bool,
+) -> Vec<DataUseRow> {
     entries
         .iter()
         .filter(|e| matches!(e.target, DataUseTarget::Unscoped))
-        .map(|e| to_row(e, None, None, ""))
+        .map(|e| unscoped_row(e, all_schemas, &holds_user_data))
+        .collect()
+}
+
+/// The console's own Unscoped reads that can reach `schema`, for its schema page.
+///
+/// Every console read reaches every schema; the inbound-connection list only reaches
+/// a schema when another schema has a connection to it (`has_inbound`).
+pub(crate) fn console_rows_for_schema(
+    entries: &[DataUse],
+    schema: &str,
+    has_inbound: bool,
+    holds_user_data: impl Fn(&str) -> bool,
+) -> Vec<DataUseRow> {
+    let schema_list = [schema.to_string()];
+    entries
+        .iter()
+        .filter(|e| matches!(e.target, DataUseTarget::Unscoped) && is_console_entry(e))
+        .filter(|e| has_inbound || unscoped_reach(e) != DataUseReach::Inbound)
+        .map(|e| unscoped_row(e, &schema_list, &holds_user_data))
         .collect()
 }
 
@@ -125,6 +209,9 @@ fn to_row(
         via_trait,
         source_schema,
         source_url: github_blob_url(source_repo(entry, fallback_repo), &entry.file, entry.line),
+        can_reach: DataUseReach::Undeclared,
+        reaches_user_data: false,
+        console: false,
     }
 }
 
@@ -359,11 +446,84 @@ mod tests {
                 "read",
             ),
         ];
-        let rows = unscoped_rows(&entries);
+        let rows = unscoped_rows(&entries, &[], |_| false);
         assert_eq!(rows.len(), 1);
         assert_eq!(
             rows[0].source_url,
             "https://github.com/acme/worker/blob/main/worker/src/lib.rs#L7"
         );
+    }
+
+    fn console(purpose: &str) -> DataUse {
+        let mut e = entry(
+            DataUseTarget::Unscoped,
+            DataOp::Read,
+            "get_entity_read",
+            purpose,
+        );
+        e.crate_name = "valence_app".into();
+        e
+    }
+
+    fn user_schema(name: &str) -> bool {
+        name == "user"
+    }
+
+    #[test]
+    fn console_rows_reach_every_schema() {
+        let schemas = vec!["todo".to_string(), "user".to_string()];
+        let entries = vec![
+            console("**Look up an id from search.** In the console we try the id."),
+            console("**List records that point here.** In the console we list ids."),
+        ];
+        let rows = unscoped_rows(&entries, &schemas, user_schema);
+        assert_eq!(rows[0].can_reach, DataUseReach::Every);
+        assert_eq!(rows[1].can_reach, DataUseReach::Inbound);
+        assert!(rows.iter().all(|r| r.console && r.reaches_user_data));
+    }
+
+    #[test]
+    fn product_row_reaches_its_peer() {
+        let schemas = vec!["todo".to_string(), "user".to_string()];
+        let entries = vec![
+            hop(
+                entry(DataUseTarget::Unscoped, DataOp::Read, "get_owner", "owner"),
+                "owner",
+                ConnectionHopKind::ForwardGet,
+                Some("todo"),
+            ),
+            entry(DataUseTarget::Unscoped, DataOp::Read, "execute", "walk"),
+        ];
+        let rows = unscoped_rows(&entries, &schemas, user_schema);
+        assert_eq!(
+            rows[0].can_reach,
+            DataUseReach::Schemas(vec!["todo".into()])
+        );
+        assert!(!rows[0].reaches_user_data);
+        assert!(!rows[0].console);
+        assert_eq!(rows[1].can_reach, DataUseReach::Undeclared);
+        assert!(!rows[1].reaches_user_data);
+    }
+
+    #[test]
+    fn every_reach_without_user_schemas_is_not_user_data_sad() {
+        let entries = vec![console("**Show a record on its detail page.** We load it.")];
+        let rows = unscoped_rows(&entries, &["todo".to_string()], user_schema);
+        assert!(!rows[0].reaches_user_data);
+    }
+
+    #[test]
+    fn console_rows_for_schema_skip_inbound_without_connections() {
+        let entries = vec![
+            console("**Show a record on its detail page.** We load it."),
+            console("**List records that point here.** We list ids."),
+            entry(DataUseTarget::Unscoped, DataOp::Read, "execute", "walk"),
+        ];
+        let rows = console_rows_for_schema(&entries, "user", false, user_schema);
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].reaches_user_data);
+        let rows = console_rows_for_schema(&entries, "todo", true, user_schema);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| !r.reaches_user_data));
     }
 }

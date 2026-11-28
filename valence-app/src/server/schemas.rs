@@ -160,7 +160,7 @@ pub async fn get_schema_samples(
                     super::helpers::io_error(format!("Failed to query counter samples: {e}"))
                 })?
                 .into_iter()
-                .map(|r| SampleRecord { id: r.id })
+                .map(|r| sample_record(r.id))
                 .collect();
             if samples.is_empty()
                 && QueryCore::get_entity(
@@ -173,9 +173,7 @@ pub async fn get_schema_samples(
                     .map_err(|e| super::helpers::io_error(format!("Counter sample fallback: {e}")))?
                     .is_some()
             {
-                samples.push(SampleRecord {
-                    id: "singleton".into(),
-                });
+                samples.push(sample_record("singleton".into()));
             }
             return Ok(samples);
         }
@@ -191,7 +189,7 @@ pub async fn get_schema_samples(
 
         let samples: Vec<SampleRecord> = ids
             .into_iter()
-            .map(|id_record| SampleRecord { id: id_record.id })
+            .map(|id_record| sample_record(id_record.id))
             .collect();
 
         Ok(samples)
@@ -200,6 +198,14 @@ pub async fn get_schema_samples(
     #[cfg(not(feature = "ssr"))]
     {
         Ok(Vec::new())
+    }
+}
+
+#[cfg(feature = "ssr")]
+fn sample_record(id: String) -> SampleRecord {
+    SampleRecord {
+        created_at_ms: valence_backend::created_at_millis_from_id(&id),
+        id,
     }
 }
 
@@ -248,7 +254,7 @@ pub async fn search_schema_or_id(query: String) -> Result<(), ServerFnError> {
                 table_key,
                 entity_id,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** with a schema:id, we **load that entity** to confirm it exists before redirecting to its detail page. Authenticated operators use this to jump to the record."#),
+                valence::use_!(r#"**Look up an id from search.** In the Valence console, when someone searches for schema:id, we load that record to check it exists before opening its detail page. A record shows only if its read policy lets the searcher read it."#),
             )
             .await
             {
@@ -265,7 +271,7 @@ pub async fn search_schema_or_id(query: String) -> Result<(), ServerFnError> {
                 schema_name,
                 query,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** by id alone, we **look up that id across schemas** to find a matching entity and redirect to its detail page. Authenticated operators use this to jump to the record."#),
+                valence::use_!(r#"**Look up an id from search.** In the Valence console, when someone searches for an id alone, we try that id in every schema and open the first record found. A record shows only if its read policy lets the searcher read it."#),
             )
             .await
             {

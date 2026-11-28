@@ -221,18 +221,47 @@ pub struct DataUseRow {
     pub source_schema: Option<String>,
     /// GitHub-style blob URL on the default branch.
     pub source_url: String,
+    /// Schemas this use can reach. Filled on Unscoped rows.
+    #[serde(default)]
+    pub can_reach: DataUseReach,
+    /// Whether any schema it can reach holds user data. Filled on Unscoped rows.
+    #[serde(default)]
+    pub reaches_user_data: bool,
+    /// Declared by this console (valence-app) rather than product code.
+    #[serde(default)]
+    pub console: bool,
+}
+
+/// Which schemas a cross-schema data use can reach.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum DataUseReach {
+    /// Any schema; a record shows only if its read policy allows.
+    Every,
+    /// Schemas with a connection to the open record.
+    Inbound,
+    /// These schemas, from the catalog's connection hop.
+    Schemas(Vec<String>),
+    /// The catalog doesn't say.
+    #[default]
+    Undeclared,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntityRecord {
     pub id: String,
     pub values: BTreeMap<String, String>,
+    /// List values (many-to-many and other arrays), one entry per item.
+    #[serde(default)]
+    pub lists: BTreeMap<String, Vec<String>>,
 }
 
-/// Sample record containing only the ID field
+/// Newest-record row: the id and, when the id encodes one, its creation time.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SampleRecord {
     pub id: String,
+    /// Unix milliseconds decoded from the id.
+    #[serde(default)]
+    pub created_at_ms: Option<i64>,
 }
 
 /// One row from `valence_ownership_transfer` (shown on the entity page).
@@ -249,14 +278,19 @@ pub struct OwnershipTransferRow {
     pub reason: Option<String>,
 }
 
+pub use valence_backend::OwnerSummary;
+
 /// Owner/user info shown on the entity page
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Owner {
     pub id: String,
-    pub name: String,
-    pub role: String,
-    pub email: String,
-    pub handle: String,
+    /// Name, handle and readable email. `None` when the viewer may not read the
+    /// owner's user record, or the record has no owner.
+    #[serde(default)]
+    pub summary: Option<OwnerSummary>,
+    /// The owner is the viewer.
+    #[serde(default)]
+    pub is_viewer: bool,
     /// Raw `owner_type` from `valence_data_ownership` (e.g. `user`, `system`).
     #[serde(default)]
     pub owner_kind: String,
@@ -291,4 +325,34 @@ pub struct EntityView {
     /// Resolved inverse connections with referencing record IDs
     #[serde(default)]
     pub inverse_connections: Vec<InverseConnectionData>,
+    /// Read policy that hid each hidden field (field name to policy name).
+    #[serde(default)]
+    pub hidden_field_policies: BTreeMap<String, String>,
+}
+
+/// What the entity page may show for a schema and id.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum EntityViewResult {
+    /// The viewer may read the record.
+    Found(Box<EntityView>),
+    /// The record exists, but its read policy denies the viewer.
+    Hidden(EntityHiddenView),
+    /// No record has this id (or the schema is unknown).
+    Missing { schema: String, id: String },
+}
+
+/// The facts the viewer may still see about a record they can't read.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EntityHiddenView {
+    pub schema: String,
+    pub id: String,
+    /// Read policy that denied the viewer.
+    pub policy: String,
+    /// Owner name and handle, only when the viewer may read the owner's user record.
+    pub owner: Option<OwnerSummary>,
+    /// Link to the owner record, when the owner maps to a schema.
+    pub owner_path: Option<String>,
+    /// Creation time decoded from the id (Unix milliseconds).
+    pub created_at_ms: Option<i64>,
+    pub deletions: Vec<DeletionRequest>,
 }

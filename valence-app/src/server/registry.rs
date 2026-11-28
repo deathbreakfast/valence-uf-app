@@ -177,9 +177,6 @@ pub(crate) async fn build_owner_from_ownership(
     transfers: Vec<OwnershipTransferRow>,
     viewer_v: &valence::Valence,
 ) -> Owner {
-    use valence::query::QueryCore;
-    use valence_backend::owner_contact_from_user_record;
-
     let owner_kind = ownership
         .get("owner_type")
         .and_then(|v| v.as_str())
@@ -198,41 +195,83 @@ pub(crate) async fn build_owner_from_ownership(
 
     let registry = SchemaRegistry::global();
     let owner_entity_path = owner_entity_path_for_kind(&registry, &owner_kind, &owner_id);
-
-    let (name, email, handle) = if owner_kind == "user" {
-        // Resolve under viewer Valence so user-field privacy (email) applies.
-        let user = match QueryCore::get_entity(
-            "user",
-            &owner_id,
-            viewer_v,
-            valence::use_!(r#"In the **Valence ops console**, on an **entity detail** page, we **load the owning user** so the ownership panel can show name, email, and handle under the viewer's privacy rules. Authenticated operators see that contact info on the page."#),
-        )
-        .await
-        {
-            Ok(Some(entity)) => Some(serde_json::Value::Object(entity.data.into_iter().collect())),
-            _ => None,
-        };
-        owner_contact_from_user_record(user.as_ref(), &owner_id)
-    } else {
-        let name = format!("{owner_kind}: {owner_id}");
-        let email = "—".to_string();
-        let handle = owner_id.clone();
-        (name, email, handle)
-    };
-
-    let role = format!("{} · {}", owner_kind, ownership_status);
+    let summary = owner_summary_for(&owner_kind, &owner_id, viewer_v).await;
+    let is_viewer = owner_kind == "user" && viewer_user_id(viewer_v) == Some(owner_id.as_str());
 
     Owner {
-        id: owner_id.clone(),
-        name,
-        role,
-        email,
-        handle,
+        id: owner_id,
+        summary,
+        is_viewer,
         owner_kind,
         ownership_status,
         owner_entity_path,
         transfers,
     }
+}
+
+/// The signed-in user's id, when the viewer is a user.
+pub(crate) fn viewer_user_id(viewer_v: &valence::Valence) -> Option<&str> {
+    match viewer_v.actor() {
+        valence::Actor::User { user_id } => Some(user_id.as_str()),
+        _ => None,
+    }
+}
+
+/// Name, handle and readable email for a user owner.
+///
+/// `None` unless the viewer may read the owner's `user` record under that record's
+/// own read policy, so the owner card never names someone the viewer couldn't look up.
+pub(crate) async fn owner_summary_for(
+    owner_kind: &str,
+    owner_id: &str,
+    viewer_v: &valence::Valence,
+) -> Option<OwnerSummary> {
+    use valence::entity::EntityRead;
+    use valence::query::{QueryCore, RecordPredicate};
+    use valence_backend::owner_summary_from_records;
+
+    if owner_kind != "user" || owner_id.is_empty() {
+        return None;
+    }
+    let read = QueryCore::get_entity_read(
+        "user",
+        owner_id,
+        viewer_v,
+        valence::use_!(r#"**Show a record's owner.** In the Valence console, when someone opens a record's detail page, we load the owning user's record so the Owner card can name them. It shows only when the viewer's read policy allows that user record, and the email shows only when that policy lets the viewer read it."#),
+    )
+    .await
+    .ok()?;
+    let EntityRead::Found(user) = read else {
+        return None;
+    };
+    let user = serde_json::Value::Object(user.data.into_iter().collect());
+
+    let profile = if SchemaRegistry::global()
+        .get_schema("user_profile")
+        .is_some()
+    {
+        QueryCore::new("user_profile".to_string())
+            .where_record(
+                "user".to_string(),
+                RecordPredicate::Equals(valence::RecordId::new("user", owner_id)),
+            )
+            .limit(1)
+            .execute::<serde_json::Value>(
+                viewer_v,
+                valence::use_!(r#"**Show a record's owner.** In the Valence console, when someone opens a record's detail page, we load the owning user's profile so the Owner card can show their display name. Only profile fields the viewer's read policy allows are used, and nothing is shown when the profile is hidden."#),
+            )
+            .await
+            .ok()
+            .and_then(|rows| rows.into_iter().next())
+    } else {
+        None
+    };
+
+    Some(owner_summary_from_records(
+        Some(&user),
+        profile.as_ref(),
+        owner_id,
+    ))
 }
 
 /// Map URL or display input (e.g. `Counter`) to the registry's canonical table key (e.g. `counter`).

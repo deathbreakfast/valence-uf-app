@@ -26,8 +26,9 @@ pub fn ValenceUnscopedUsesPage() -> impl IntoView {
                                 <DataUsesPanel
                                     panel_id="valence-unscoped-data-uses"
                                     title="Unscoped data uses"
-                                    description="Purpose strings for cross-schema or raw QueryCore entry points."
+                                    description="Reads and writes that span schemas, so no single schema page lists them. Each says which schemas it can reach."
                                     rows=rows
+                                    show_reach=true
                                 />
                             }
                             .into_any(),

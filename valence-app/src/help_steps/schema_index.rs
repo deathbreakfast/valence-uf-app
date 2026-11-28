@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceSchemaIndexIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-index-intro",
-        "Every registered schema appears here — like the index cards at a library front desk. Pick one to see its fields, privacy rules, and sample rows.",
+        "Every registered schema is listed here. Open one to see its fields, policies, data uses and newest records.",
         Some("If the table is empty, no schemas are registered yet."),
         &[],
     )
@@ -78,7 +78,7 @@ pub fn ValenceSchemaIndexTableHelp() -> impl IntoView {
 pub fn ValenceSchemaIndexOpenHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-index-open",
-        "Click a row or its Open link to land on the schema detail page: fields, privacy, samples, iters, and deletion history for that shelf.",
+        "Click a row to open its schema page: fields with flags, policies, data uses, newest records, iters and deletions.",
         None,
         &[],
     )

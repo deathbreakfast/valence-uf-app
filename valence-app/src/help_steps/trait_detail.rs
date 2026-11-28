@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceTraitDetailIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-trait-detail-intro",
-        "You are looking at one trait — a reusable field bundle. The top bar shows its name and links back to the catalog.",
+        "The breadcrumb leads back to Traits. Policies it adds lists each action, the policy, and what it allows on every schema with this trait.",
         None,
         &[],
     )

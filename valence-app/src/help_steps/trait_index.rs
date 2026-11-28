@@ -56,7 +56,7 @@ pub fn ValenceTraitsTableHelp() -> impl IntoView {
 pub fn ValenceTraitsOpenHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-traits-open",
-        "Click a row to open the trait detail page: field definitions, connections, and the schema list that uses this bundle.",
+        "Click a row to open the trait page: the policies and fields it adds, its connections, and the schemas using it.",
         None,
         &[],
     )

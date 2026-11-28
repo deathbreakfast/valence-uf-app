@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceSchemaDetailIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-detail-intro",
-        "You are looking at one schema — one shelf in the catalog. The top bar shows its name and links back to the full list.",
+        "The breadcrumb leads back to Schemas. The info line says who can open this page: everyone signed in sees record ids, and stored values only where a record's read policy allows.",
         None,
         &[],
     )
@@ -56,8 +56,8 @@ pub fn ValenceSchemaOverviewHelp() -> impl IntoView {
 pub fn ValenceSchemaDataUsesHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-data-uses",
-        "Data uses lists why product code reads or changes this table. Tabs group purposes by operation, including Referenced Reads and Referenced Updates for inbound connection loads and edge mutates. View source opens the declaring file on the default branch.",
-        Some("Referenced rows name the Source schema that initiated the hop — the same relationship graph as Connections Incoming. Rows tagged via a trait come from trait QueryAll helpers that also cover this schema."),
+        "Data uses lists every declared reason this table is read or changed, the console's own reads included (tagged Valence console). Tabs group them by operation. View source opens the declaring line.",
+        Some("Referenced rows name the Source schema that followed a connection here. Rows tagged via a trait come from that trait's helpers."),
         &[],
     )
 }
@@ -66,7 +66,7 @@ pub fn ValenceSchemaDataUsesHelp() -> impl IntoView {
 #[help_spotlight_step(
     route = "/valence/schema/:schema_name",
     feature_highlight = "valence-schema-samples",
-    title = "Sample records",
+    title = "Newest records",
     spotlight = "valence-schema-samples",
     position = "top",
     order = 30
@@ -75,8 +75,8 @@ pub fn ValenceSchemaDataUsesHelp() -> impl IntoView {
 pub fn ValenceSchemaSamplesHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-samples",
-        "Sample records show a few recent rows so you can see real field values without hunting for an id.",
-        Some("Click a sample row to open that record's detail page."),
+        "Newest records lists the latest ids and when each was created. Show 5 more adds five.",
+        Some("Opening one shows only what its read policy lets you read."),
         &[],
     )
 }
@@ -151,11 +151,11 @@ pub fn ValenceSchemaPrivacyHelp() -> impl IntoView {
 pub fn ValenceSchemaFieldsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-schema-fields",
-        "The fields table lists every column: type, optional/required, and links to related schemas.",
+        "Each field shows its type and flags. \"from\" names the trait that adds it.",
         None,
         &[
-            "Primary key: the id column for each record",
-            "Foreign key: a pointer to a row in another schema",
+            "Primary key: the record's id",
+            "Indexed: faster to search; Unique: can't repeat; Optional: can be empty",
         ],
     )
 }

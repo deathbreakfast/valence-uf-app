@@ -1,189 +1,108 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
 use orbital::components::{Body1, Caption1};
 use orbital::primitives::*;
 
-use crate::components::{
-    code_style_classes, fk_badge_tooltip, ref_badge_tooltip, BadgeHint, ConnectionRowLayout,
-    OnDeleteHint, TruncatedRecordLink,
-};
-use crate::server::InverseConnectionData;
+use crate::components::help::{on_delete_summary, OnDeleteContext};
+use crate::server::{InverseConnectionData, SchemaConnection};
 
-#[component]
-pub fn ConnectionRow(
-    schema_name: String,
-    from_field: String,
-    to_table: String,
-    label: String,
-    value: String,
-    cardinality: String,
-    on_delete: String,
-    #[prop(optional)] target_trait: String,
-    #[prop(optional)] trait_source: String,
-) -> impl IntoView {
-    let styles = code_style_classes();
-
-    let connection_view: AnyView = if value.is_empty() {
-        if !target_trait.is_empty() {
-            let href = valence_backend::valence_trait_path(&target_trait);
-            view! {
-                <A href=href>
-                    <Button appearance=ButtonAppearance::Subtle>
-                        {target_trait.clone()}
-                    </Button>
-                </A>
-            }
-            .into_any()
-        } else {
-            view! { <Body1 class=styles.subtle.clone()>"—"</Body1> }.into_any()
+/// `(table, id)` for a stored link value: `table:id`, else `default_table` and the bare id.
+fn link_target(value: &str, default_table: &str) -> (String, String) {
+    match value.split_once(':') {
+        Some((table, id)) if !table.is_empty() && !id.is_empty() => {
+            (table.to_string(), id.to_string())
         }
-    } else if value == "-----" {
-        view! {
-            <Body1 class=styles.subtle.clone() style="font-style: italic; letter-spacing: 2px;">
-                "-----"
-            </Body1>
-        }
-        .into_any()
-    } else {
-        let (resolved_table, resolved_id) = match value.split_once(':') {
-            Some((table, id)) if !table.is_empty() && !id.is_empty() => {
-                (table.to_string(), id.to_string())
-            }
-            _ => (
-                to_table.clone(),
-                super::strip_record_id_prefix(&value).to_string(),
-            ),
-        };
-        let href = valence_backend::valence_entity_path(&resolved_table, &resolved_id);
-        let display = format!("{}/{}", resolved_table, resolved_id);
-        view! {
-            <TruncatedRecordLink
-                href=href
-                display=display
-                link_wrap_class=styles.link_wrap.clone()
-                link_button_class=styles.link_button.clone()
-            />
-        }
-        .into_any()
-    };
-
-    let trait_source_view: AnyView = if !trait_source.is_empty() {
-        let href = valence_backend::valence_trait_path(&trait_source);
-        view! {
-            <Caption1 class=styles.subtle.clone()>
-                "Inherited from "
-                <A href=href>
-                    <Button appearance=ButtonAppearance::Subtle>
-                        {trait_source.clone()}
-                    </Button>
-                </A>
-            </Caption1>
-        }
-        .into_any()
-    } else {
-        view! {}.into_any()
-    };
-
-    let from_field_display = from_field.clone();
-    let schema_for_hint = schema_name.clone();
-    let field_for_hint = from_field.clone();
-    let table_for_hint = to_table.clone();
-    let label_for_hint = label.clone();
-    let card_for_hint = cardinality.clone();
-    let delete_for_hint = on_delete.clone();
-
-    view! {
-        <style>{styles.sheet.clone()}</style>
-        <div data-testid="valence-entity-connection-row" style="display: contents">
-            <ConnectionRowLayout
-                list_item_class=styles.list_item.clone()
-                meta_row_class=styles.meta_row.clone()
-                badge=view! { <BadgeHint label="FK".to_string() tooltip=fk_badge_tooltip() /> }.into_any()
-                primary=view! {
-                    <Body1>
-                        <code class=styles.code.clone()>{from_field_display}</code>
-                        " → "
-                        {connection_view}
-                    </Body1>
-                }.into_any()
-                meta=view! {
-                    <OnDeleteHint
-                        schema_name=schema_for_hint
-                        from_field=field_for_hint
-                        to_table=table_for_hint
-                        label=label_for_hint
-                        cardinality=card_for_hint
-                        on_delete=delete_for_hint
-                        subtle_class=styles.subtle.clone()
-                    />
-                    {trait_source_view}
-                }.into_any()
-            />
-        </div>
+        _ => (
+            default_table.to_string(),
+            super::strip_record_id_prefix(value).to_string(),
+        ),
     }
 }
 
+/// One Link per related record, wrapping onto new lines.
+#[component]
+fn RecordLinks(table: String, ids: Vec<String>, #[prop(optional)] disabled: bool) -> impl IntoView {
+    if ids.is_empty() {
+        return view! { <Caption1>"None"</Caption1> }.into_any();
+    }
+    let links = ids
+        .into_iter()
+        .map(|value| {
+            let (table, id) = link_target(&value, &table);
+            let href = valence_backend::valence_entity_path(&table, &id);
+            view! {
+                <span data-testid="valence-entity-connection-link">
+                    <Link href=href disabled=disabled>{id}</Link>
+                </span>
+            }
+        })
+        .collect_view();
+    view! {
+        <Flex gap=FlexGap::Small wrap=FlexWrap::Wrap align=FlexAlign::Center>{links}</Flex>
+    }
+    .into_any()
+}
+
+/// Outgoing connection: the field, one link per record it points to, and what
+/// deleting does.
+#[component]
+pub fn ConnectionRow(
+    schema_name: String,
+    connection: SchemaConnection,
+    /// Related ids, one per record. Empty when nothing is linked.
+    ids: Vec<String>,
+    hidden: bool,
+) -> impl IntoView {
+    let on_delete = on_delete_summary(&OnDeleteContext {
+        schema_name: &schema_name,
+        from_field: &connection.from_field,
+        to_table: &connection.to_table,
+        label: &connection.label,
+        cardinality: &connection.cardinality,
+        on_delete: &connection.on_delete,
+    });
+    let points_to = if hidden {
+        view! { <Body1>"Hidden"</Body1> }.into_any()
+    } else {
+        view! { <RecordLinks table=connection.to_table.clone() ids=ids /> }.into_any()
+    };
+    view! {
+        <TableRow attr:data-testid="valence-entity-connection-row">
+            <TableCell><Body1>{connection.from_field.clone()}</Body1></TableCell>
+            <TableCell>{points_to}</TableCell>
+            <TableCell><Caption1>{on_delete}</Caption1></TableCell>
+        </TableRow>
+    }
+}
+
+/// Inbound connection: records in another schema that point here.
 #[component]
 pub fn InverseConnectionRow(inv: InverseConnectionData) -> impl IntoView {
-    let styles = code_style_classes();
-
-    let from_table = inv.from_table.clone();
-    let from_field = inv.from_field.clone();
-    let label = inv.label.clone();
-    let ids = inv.referencing_ids.clone();
-    let restricted = inv.privacy_restricted;
-
-    let refs_view: AnyView = if ids.is_empty() {
-        view! { <Body1 class=styles.subtle.clone()>"None"</Body1> }.into_any()
-    } else {
-        let items: Vec<_> = ids
-            .into_iter()
-            .map(|id| {
-                let ft = from_table.clone();
-                let display = format!("{}/{}", ft, id);
-                if restricted {
-                    view! {
-                        <div class=styles.link_wrap.clone()>
-                            <Button appearance=ButtonAppearance::Subtle disabled=true>
-                                <span class=styles.link_button.clone()>{display}</span>
-                            </Button>
-                        </div>
-                    }
-                    .into_any()
-                } else {
-                    let href = valence_backend::valence_entity_path(&ft, &id);
-                    view! {
-                        <TruncatedRecordLink
-                            href=href
-                            display=display
-                            link_wrap_class=styles.link_wrap.clone()
-                            link_button_class=styles.link_button.clone()
-                        />
-                    }
-                    .into_any()
-                }
-            })
-            .collect();
-        view! { <Flex vertical=true wrap=FlexWrap::Wrap>{items}</Flex> }.into_any()
-    };
-
+    let field = format!("{}.{}", inv.from_table, inv.from_field);
     view! {
-        <style>{styles.sheet.clone()}</style>
-        <div data-testid="valence-entity-inverse-connection-row" style="display: contents">
-            <ConnectionRowLayout
-                list_item_class=styles.list_item.clone()
-                meta_row_class=styles.meta_row.clone()
-                badge=view! { <BadgeHint label="Ref".to_string() tooltip=ref_badge_tooltip() /> }.into_any()
-                primary=view! {
-                    <Body1>
-                        <code class=styles.code.clone()>{format!("{}.{}", from_table, from_field)}</code>
-                    </Body1>
-                    {refs_view}
-                }.into_any()
-                meta=view! {
-                    <Caption1 class=styles.subtle.clone()>{label}</Caption1>
-                }.into_any()
-            />
-        </div>
+        <TableRow attr:data-testid="valence-entity-inverse-connection-row">
+            <TableCell><Body1>{field}</Body1></TableCell>
+            <TableCell>
+                <RecordLinks
+                    table=inv.from_table
+                    ids=inv.referencing_ids
+                    disabled=inv.privacy_restricted
+                />
+            </TableCell>
+            <TableCell><Caption1>{inv.label}</Caption1></TableCell>
+        </TableRow>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::link_target;
+
+    #[test]
+    fn link_target_reads_table_prefix() {
+        assert_eq!(
+            link_target("tag:tg_q2", "tag"),
+            ("tag".into(), "tg_q2".into())
+        );
+        assert_eq!(link_target("tg_q2", "tag"), ("tag".into(), "tg_q2".into()));
     }
 }

@@ -18,8 +18,8 @@
 //! - **Ops path encoding** — Builds percent-encoded path segments for `/valence` hrefs via
 //!   [`encode_ops_path_segment`], [`valence_schema_path`], [`valence_entity_path`],
 //!   [`valence_iter_run_path`], [`valence_deletion_run_path`], and [`valence_trait_path`].
-//! - **Owner contact redaction** — Builds operator-safe contact display from user rows via
-//!   [`owner_contact_from_user_record`].
+//! - **Owner summary** — Builds the owner card's name, handle and email from the user and
+//!   profile fields the viewer may read via [`owner_summary_from_records`] ([`OwnerSummary`]).
 //!
 //! ## Validate path and ids
 //!
@@ -148,14 +148,16 @@ mod validate;
 pub use admin_permission::{
     is_valence_admin_server_fn, VALENCE_ADMIN_PERMISSION, VALENCE_ADMIN_SERVER_FNS,
 };
-pub use entity_id::{extract_id_from_record_display, normalize_entity_id_for_lookup};
+pub use entity_id::{
+    created_at_millis_from_id, extract_id_from_record_display, normalize_entity_id_for_lookup,
+};
 pub use lookup::{
     find_deletion_run_by_id, find_iter_by_name, find_iter_run_by_id, find_iter_run_summary_by_id,
     find_schema_by_name, find_trait_by_name, resolve_schema_name_from_list, schema_has_iter,
     sort_schemas_by_name, sort_traits_by_name,
 };
 pub use map::{clamp_deletion_list_limit, deletion_run_view_from_value};
-pub use owner_contact::owner_contact_from_user_record;
+pub use owner_contact::{owner_summary_from_records, OwnerSummary};
 pub use page_query::{apply_schema_page_query, apply_trait_page_query};
 pub use types::{
     DeletionRunView, DeletionStepView, IterBatchView, IterEntityEvaluation, IterInfo,

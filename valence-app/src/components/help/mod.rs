@@ -11,8 +11,8 @@ pub use badge_hint::BadgeHint;
 pub use card_header::ValenceHelpCardHeader;
 pub use connection_row_layout::ConnectionRowLayout;
 pub use copy::{
-    cardinality_badge_tooltip, fk_badge_tooltip, on_delete_detail, on_delete_summary,
-    ref_badge_tooltip, OnDeleteContext,
+    cardinality_badge_tooltip, on_delete_detail, on_delete_summary, ref_badge_tooltip,
+    OnDeleteContext,
 };
 pub use on_delete_hint::OnDeleteHint;
 pub use schema_connection_row::{InverseSchemaConnectionRow, SchemaConnectionRow};

@@ -9,6 +9,8 @@ mod e2e_valence;
 mod gate_demos;
 mod harness_auth_menu;
 #[cfg(feature = "ssr")]
+mod records_fixtures;
+#[cfg(feature = "ssr")]
 pub mod seed;
 mod valence_routes_eager;
 
@@ -28,3 +30,8 @@ pub use e2e_valence::{
 };
 #[cfg(feature = "ssr")]
 pub use gate_demos::inject_e2e_session_snapshot;
+#[cfg(feature = "ssr")]
+pub use records_fixtures::{
+    E2E_ADMIN_DISPLAY_NAME, E2E_NOTE_ID, E2E_NOTE_TABLE, E2E_NOTE_TAGS, E2E_OTHER_NOTE_ID,
+    E2E_OWNED_TRAIT,
+};

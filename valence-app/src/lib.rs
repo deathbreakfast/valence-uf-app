@@ -130,23 +130,28 @@
 //!
 //! Entity pages show field values, privacy policy evaluation, ownership transfers, and
 //! admin actions for one record. [`ValenceEntityPage`] calls [`get_entity_view`] for the
-//! main card stack; admins call [`delete_entity_queue`] to enqueue a deletion run. Open this
-//! route when operators audit a single row or queue cascade deletion.
+//! main card stack. A record the viewer may not read comes back as
+//! [`EntityViewResult::Hidden`] with the denying policy, so the page says it exists instead
+//! of reading as missing. Admins call [`delete_entity_queue`] to enqueue a deletion run.
+//! Open this route when operators audit a single row or queue cascade deletion.
 //!
 //! **Prerequisites:** Routes mounted; `ssr` feature; entity ids must pass
 //! `valence_backend::validate_entity_id`; [`delete_entity_queue`] requires `ValenceAdmin`.
 //!
 //! ```rust,ignore
-//! use valence_app::{ValenceEntityPage, get_entity_view, delete_entity_queue, EntityView};
+//! use valence_app::{ValenceEntityPage, get_entity_view, delete_entity_queue, EntityViewResult};
 //!
 //! // ValenceEntityPage calls get_entity_view for the card stack:
-//! let view: Option<EntityView> = get_entity_view("counter".into(), "singleton".into()).await?;
-//! assert_eq!(view.as_ref().map(|v| v.schema.name.as_str()), Some("counter"));
+//! match get_entity_view("counter".into(), "singleton".into()).await? {
+//!     EntityViewResult::Found(view) => assert_eq!(view.schema.name, "counter"),
+//!     EntityViewResult::Hidden(hidden) => println!("hidden by {}", hidden.policy),
+//!     EntityViewResult::Missing { .. } => println!("no such record"),
+//! }
 //!
 //! delete_entity_queue("counter".into(), "singleton".into()).await?;
 //! ```
 //!
-//! On success `view` carries field rows and connection metadata for the entity. Deletion
+//! On `Found`, `view` carries field rows and connection metadata for the entity. Deletion
 //! queue returns after the run is accepted; denied `ValenceAdmin` sessions surface as
 //! `ServerFnError` before the queue call runs.
 //!
@@ -412,10 +417,11 @@ pub use server::{
     get_schema_privacy_policies, get_schema_samples, get_schemas, get_schemas_page, get_trait,
     get_trait_data_uses, get_traits, get_traits_page, get_unscoped_data_uses,
     list_deletion_run_steps, list_deletion_runs, list_iter_run_batches, list_iter_run_errors,
-    list_iter_runs, run_iter_on_entity, search_schema_or_id, DashboardMyDataStats, DataUseRow,
-    DeletionRunView, EntityView, ForeignKeyRef, IterRunSummary, Schema, SchemaEdge, SchemaField,
-    SchemaListItem, SchemaMeta, SchemaPrivacy, TraitDetail, TraitFieldInfo, TraitListItem,
-    DATA_USE_CATALOG_NOT_INSTALLED, VALENCE_ADMIN_PERMISSION,
+    list_iter_runs, run_iter_on_entity, search_schema_or_id, DashboardMyDataStats, DataUseReach,
+    DataUseRow, DeletionRunView, EntityHiddenView, EntityView, EntityViewResult, ForeignKeyRef,
+    IterRunSummary, OwnerSummary, Schema, SchemaEdge, SchemaField, SchemaListItem, SchemaMeta,
+    SchemaPrivacy, TraitDetail, TraitFieldInfo, TraitListItem, DATA_USE_CATALOG_NOT_INSTALLED,
+    VALENCE_ADMIN_PERMISSION,
 };
 
 // Define the Valence application metadata.

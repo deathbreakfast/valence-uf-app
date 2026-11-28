@@ -1,6 +1,8 @@
 import { test, expect, seedAuth, waitForHydrated, expandShellNav } from "./fixtures";
 import type { Page } from "@playwright/test";
 
+test.use({ timezoneId: "UTC" });
+
 /** Distinctive purpose substrings from `src/data_use_catalog_fixtures.rs` (scan snapshot). */
 const PURPOSE = {
   // Must not match file-path captions (`…/data_use_catalog_fixtures.rs`) or e2e_valence.
@@ -16,7 +18,8 @@ const PURPOSE = {
   hopRelate: "Todo relate tag",
   hopUnrelate: "Todo unrelate tag",
   // `valence-app/src/server/entities.rs`: the console's own use, reached through the host graph.
-  appEntityExists: "check that the record id exists",
+  appEntityExists: "Show a record on its detail page",
+  appIdSearch: "Look up an id from search",
   // `probe/`: crates outside the e2e host that the host links or declares as inventory deps.
   probeProductRead: "a crate outside the workspace reaches the catalog",
   probeWorkerUpdate: "an out-of-process binary reaches the catalog",
@@ -139,10 +142,16 @@ test.describe("pw-valence-data-uses", () => {
     await seedAuth(page, "admin");
     await openSchemaDataUses(page, EMPTY_SCHEMA);
 
+    // Only the console's own reads reach a schema product code never touches.
     const panel = page.getByTestId("valence-schema-data-uses");
-    await expect(panel.getByText("No declared uses")).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(dataUseRow(panel, PURPOSE.appEntityExists)).toBeVisible({ timeout: 60_000 });
+    await expect(
+      panel
+        .getByTestId("valence-data-use-row")
+        .filter({ hasNot: page.getByTestId("valence-data-use-console") }),
+    ).toHaveCount(0);
+    await selectDataUsesTab(page, "valence-schema-data-uses", /^Creates \(/);
+    await expect(panel.getByText("No declared uses")).toBeVisible();
     await expect(panel.getByText(PURPOSE.schemaUser)).toHaveCount(0);
     await expect(panel.getByText(PURPOSE.traitPrincipal)).toHaveCount(0);
     await expect(panel.getByText(PURPOSE.hopOwner)).toHaveCount(0);
@@ -474,6 +483,35 @@ test.describe("pw-valence-data-uses", () => {
         .getByTestId("help-step-valence-schema-data-uses")
         .getByText("Referenced rows name the Source schema"),
     ).toBeVisible();
+  });
+
+  test("TM-UI-S-8 schema Data uses list the console's reads", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await openSchemaDataUses(page, "user");
+    const panel = page.getByTestId("valence-schema-data-uses");
+    for (const purpose of [PURPOSE.appEntityExists, PURPOSE.appIdSearch]) {
+      const row = dataUseRow(panel, purpose).first();
+      await expect(row).toBeVisible({ timeout: 60_000 });
+      await expect(row.getByTestId("valence-data-use-console")).toBeVisible();
+    }
+    await expect(panel.getByText(PURPOSE.schemaUser)).toBeVisible();
+  });
+
+  test("TM-UI-U-6 Unscoped uses say which schemas they can reach", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await openUnscopedUses(page);
+    const panel = page.getByTestId("valence-unscoped-data-uses");
+    const search = dataUseRow(panel, PURPOSE.appIdSearch).first();
+    await expect(search.getByTestId("valence-data-use-reach")).toContainText(
+      "Every schema; a record shows only if its read policy allows",
+      { timeout: 60_000 },
+    );
+    await expect(search.getByTestId("valence-data-use-user-data")).toHaveText(
+      "Reaches user data",
+    );
+    await expect(
+      dataUseRow(panel, PURPOSE.unscoped).getByTestId("valence-data-use-reach"),
+    ).toContainText("Not declared in the catalog");
   });
 
   test("TM-UI-M-1 valence-app own uses appear on Unscoped", async ({ page }) => {

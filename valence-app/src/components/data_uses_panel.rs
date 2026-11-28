@@ -5,12 +5,12 @@ use orbital::components::{
     Caption1, Card, CardContent, EmptyState, Link, MarkdownView, MessageBar, MessageBarIntent,
     ScrollArea, Stack, StackConfig, Tag, ThemeColor,
 };
-use orbital::primitives::{Flex, FlexAlign, FlexGap, FlexWrap, Tab, TabList};
+use orbital::primitives::{Badge, BadgeColor, Flex, FlexAlign, FlexGap, FlexWrap, Tab, TabList};
 use orbital_markdown::OrbitalMarkdownOptions;
 use turf::inline_style_sheet_values;
 
 use crate::components::ValenceHelpCardHeader;
-use crate::server::{DataUseRow, DATA_USE_CATALOG_NOT_INSTALLED};
+use crate::server::{DataUseReach, DataUseRow, DATA_USE_CATALOG_NOT_INSTALLED};
 
 const BODY_STACK: StackConfig = StackConfig {
     gap: FlexGap::Size(16),
@@ -83,6 +83,40 @@ mod load_error_tests {
     }
 }
 
+/// "Can reach" text for a cross-schema use.
+pub fn reach_text(reach: &DataUseReach) -> String {
+    match reach {
+        DataUseReach::Every => {
+            "Every schema; a record shows only if its read policy allows".to_string()
+        }
+        DataUseReach::Inbound => "Schemas with a connection to the open record".to_string(),
+        DataUseReach::Schemas(names) => names.join(", "),
+        DataUseReach::Undeclared => "Not declared in the catalog".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod reach_tests {
+    use super::reach_text;
+    use crate::server::DataUseReach;
+
+    #[test]
+    fn reach_text_reads_plainly() {
+        assert_eq!(
+            reach_text(&DataUseReach::Every),
+            "Every schema; a record shows only if its read policy allows"
+        );
+        assert_eq!(
+            reach_text(&DataUseReach::Schemas(vec!["todo".into(), "tag".into()])),
+            "todo, tag"
+        );
+        assert_eq!(
+            reach_text(&DataUseReach::Undeclared),
+            "Not declared in the catalog"
+        );
+    }
+}
+
 /// Orbital card listing declared data uses, filtered by operation tabs.
 #[component]
 pub fn DataUsesPanel(
@@ -97,6 +131,9 @@ pub fn DataUsesPanel(
     /// When true, show Referenced Reads / Referenced Updates tabs (schema pages only).
     #[prop(default = false)]
     show_referenced: bool,
+    /// When true, show which schemas each use can reach (Unscoped uses).
+    #[prop(default = false)]
+    show_reach: bool,
 ) -> impl IntoView {
     let tab = RwSignal::new("read".to_string());
     let rows = StoredValue::new(rows);
@@ -218,6 +255,9 @@ pub fn DataUsesPanel(
                                             let file = row.file.clone();
                                             let line = row.line;
                                             let crate_name = row.crate_name.clone();
+                                            let console = row.console;
+                                            let reach = show_reach.then(|| reach_text(&row.can_reach));
+                                            let user_data = show_reach && row.reaches_user_data;
                                             view! {
                                                 <div class=row_class data-testid="valence-data-use-row">
                                                     <MarkdownView
@@ -230,6 +270,11 @@ pub fn DataUsesPanel(
                                                         align=FlexAlign::Center
                                                         wrap=FlexWrap::Wrap
                                                     >
+                                                        {console.then(|| view! {
+                                                            <span data-testid="valence-data-use-console">
+                                                                <Tag>"Valence console"</Tag>
+                                                            </span>
+                                                        })}
                                                         {via.map(|t| view! {
                                                             <Tag>{format!("via {t}")}</Tag>
                                                         })}
@@ -266,6 +311,24 @@ pub fn DataUsesPanel(
                                                             }
                                                         })}
                                                     </Flex>
+                                                    {reach.map(|reach| view! {
+                                                        <Flex
+                                                            gap=META_GAP
+                                                            align=FlexAlign::Center
+                                                            wrap=FlexWrap::Wrap
+                                                            attr:data-testid="valence-data-use-reach"
+                                                        >
+                                                            <Caption1 color=ThemeColor::NeutralForeground3>
+                                                                "Can reach"
+                                                            </Caption1>
+                                                            <Caption1>{reach}</Caption1>
+                                                            {user_data.then(|| view! {
+                                                                <span data-testid="valence-data-use-user-data">
+                                                                    <Badge color=BadgeColor::Warning>"Reaches user data"</Badge>
+                                                                </span>
+                                                            })}
+                                                        </Flex>
+                                                    })}
                                                 </div>
                                             }
                                         })

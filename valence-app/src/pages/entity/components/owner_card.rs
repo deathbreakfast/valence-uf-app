@@ -1,57 +1,36 @@
 use leptos::prelude::*;
-use orbital::components::{Caption1, Card, CardContent, CardSectionBorder, Stack, StackConfig};
+use orbital::components::{Caption1, Card, CardContent, Stack, StackConfig};
 use orbital::primitives::*;
 
-use crate::components::{
-    ValenceHelpCardHeader, ValenceHelpColumnHeader, ValenceOwnerIdentity,
-    ValenceOwnerTransferHistory,
-};
+use crate::components::{ValenceHelpCardHeader, ValenceOwnerIdentity, ValenceOwnerTransferHistory};
 use crate::server::Owner;
-
-const BODY_STACK: StackConfig = StackConfig {
-    gap: FlexGap::Size(16),
-    horizontal: false,
-    align: None,
-    justify: None,
-};
 
 #[component]
 pub fn EntityOwnerCard(owner: Owner) -> impl IntoView {
     let transfers = owner.transfers.clone();
 
-    let (style_sheet, class_names) = turf::inline_style_sheet_values! {
-        .Card { width: 100%; margin: 0; }
-    };
-
     view! {
-        <style>{style_sheet}</style>
         <div id="valence-entity-owner" data-testid="valence-entity-owner-card" style="width: 100%;">
-            <Card class=class_names.card>
+            <Card>
                 <ValenceHelpCardHeader
                     title="Owner"
-                    description="Who is responsible for this record."
+                    description="Who this record belongs to."
                     info=view! {
                         <Caption1>
-                            "Transfer history shows past ownership changes when available."
+                            "The name shows when your read policy lets you read the owner's user record. The email shows only when that policy allows it."
                         </Caption1>
                     }.into_any()
                 />
                 <CardContent>
-                    <Stack config=BODY_STACK>
+                    <Stack config=StackConfig::vertical(FlexGap::Size(16))>
                         <ValenceOwnerIdentity owner=owner />
-                        <CardSectionBorder />
                         <div data-testid="valence-owner-transfers">
-                            <details>
-                                <summary>
-                                    <ValenceHelpColumnHeader
-                                        label="Transfer history"
-                                        info=view! {
-                                            <Caption1>"Past ownership transfers for this record."</Caption1>
-                                        }.into_any()
-                                    />
-                                </summary>
-                                <ValenceOwnerTransferHistory transfers=transfers />
-                            </details>
+                            <Accordion collapsible=true>
+                                <AccordionItem value="transfers">
+                                    <AccordionHeader slot>"Transfer history"</AccordionHeader>
+                                    <ValenceOwnerTransferHistory transfers=transfers />
+                                </AccordionItem>
+                            </Accordion>
                         </div>
                     </Stack>
                 </CardContent>

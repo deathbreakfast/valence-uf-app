@@ -11,7 +11,9 @@ use valence::TraitRegistry;
 use valence_backend::{validate_schema_name, validate_trait_name};
 
 #[cfg(feature = "ssr")]
-use super::data_use_rows::{installed_entries, schema_rows, trait_rows, unscoped_rows};
+use super::data_use_rows::{
+    console_rows_for_schema, installed_entries, schema_rows, trait_rows, unscoped_rows,
+};
 use super::types::DataUseRow;
 
 /// Error code prefix returned by the data-use server functions when the host never
@@ -42,11 +44,13 @@ pub async fn get_schema_data_uses(schema_name: String) -> Result<Vec<DataUseRow>
                 .map(str::to_string)
                 .collect()
         };
-        let schema_repo = super::registry::get_schema_metadata_by_name(&schema_name)
-            .map(|s| s.meta.repository)
-            .unwrap_or_default();
+        let schema_meta = super::registry::get_schema_metadata_by_name(&schema_name);
+        let has_inbound = schema_meta
+            .as_ref()
+            .is_some_and(|s| !s.inverse_connections.is_empty());
+        let schema_repo = schema_meta.map(|s| s.meta.repository).unwrap_or_default();
 
-        let rows = schema_rows(
+        let mut rows = schema_rows(
             entries,
             &schema_name,
             &schema_repo,
@@ -58,6 +62,12 @@ pub async fn get_schema_data_uses(schema_name: String) -> Result<Vec<DataUseRow>
             },
             resolve_peer_from_registry,
         );
+        rows.extend(console_rows_for_schema(
+            entries,
+            &schema_name,
+            has_inbound,
+            schema_holds_user_data,
+        ));
 
         tracing::debug!(
             target = "schema",
@@ -109,7 +119,12 @@ pub async fn get_unscoped_data_uses() -> Result<Vec<DataUseRow>, ServerFnError> 
     {
         super::helpers::require_authenticated_session().await?;
         let entries = installed_entries(DataUseCatalog::global(), "unscoped")?;
-        let rows = unscoped_rows(entries);
+        let all_schemas: Vec<String> = SchemaRegistry::global()
+            .list_schemas()
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let rows = unscoped_rows(entries, &all_schemas, schema_holds_user_data);
 
         tracing::debug!(
             target = "unscoped",
@@ -122,6 +137,22 @@ pub async fn get_unscoped_data_uses() -> Result<Vec<DataUseRow>, ServerFnError> 
     {
         unreachable!("Server functions require SSR feature")
     }
+}
+
+/// Whether `table` holds user data: the `user` table itself, or a schema with the
+/// `owned_by_user` trait.
+#[cfg(feature = "ssr")]
+fn schema_holds_user_data(table: &str) -> bool {
+    if table == "user" {
+        return true;
+    }
+    let reg = TraitRegistry::global();
+    reg.list_traits().into_iter().any(|trait_name| {
+        trait_name
+            .replace('_', "")
+            .eq_ignore_ascii_case("ownedbyuser")
+            && reg.tables_for_trait(trait_name).contains(&table)
+    })
 }
 
 #[cfg(feature = "ssr")]

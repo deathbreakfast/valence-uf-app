@@ -88,11 +88,6 @@ pub fn cardinality_badge_tooltip(cardinality: &str) -> &'static str {
     }
 }
 
-/// Tooltip for entity outgoing FK badge.
-pub fn fk_badge_tooltip() -> &'static str {
-    "Foreign key — points to another record"
-}
-
 /// Tooltip for incoming reference badge.
 pub fn ref_badge_tooltip() -> &'static str {
     "Another table references this record"

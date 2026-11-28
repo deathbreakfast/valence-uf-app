@@ -1,115 +1,123 @@
+use std::collections::BTreeMap;
+
 use leptos::prelude::*;
-use orbital::components::{Caption1, Card, CardContent, SectionTitle, Stack, StackConfig};
+use orbital::components::{Caption1, Card, CardContent, EmptyState};
 use orbital::primitives::*;
 
 use super::connection_row::{ConnectionRow, InverseConnectionRow};
-use crate::components::ValenceHelpCardHeader;
+use crate::components::{ValenceHelpCardHeader, ValenceHelpColumnHeader};
 use crate::server::{InverseConnectionData, SchemaConnection};
 
-const BODY_STACK: StackConfig = StackConfig {
-    gap: FlexGap::Size(16),
-    horizontal: false,
-    align: None,
-    justify: None,
-};
-
-/// Sentinel value used to indicate a connection value was hidden by privacy.
-const REDACTED_VALUE: &str = "-----";
+/// Related ids for a connection field: list values item by item, else the single value.
+fn related_ids(
+    field: &str,
+    values: &BTreeMap<String, String>,
+    lists: &BTreeMap<String, Vec<String>>,
+) -> Vec<String> {
+    if let Some(items) = lists.get(field) {
+        return items.iter().filter(|s| !s.is_empty()).cloned().collect();
+    }
+    values
+        .get(field)
+        .filter(|v| !v.is_empty() && v.as_str() != "null")
+        .map(|v| vec![v.clone()])
+        .unwrap_or_default()
+}
 
 #[component]
 pub fn EntityConnectionsCard(
     schema_name: String,
     schema_connections: Vec<SchemaConnection>,
-    record_values: std::collections::BTreeMap<String, String>,
+    record_values: BTreeMap<String, String>,
+    #[prop(optional)] record_lists: BTreeMap<String, Vec<String>>,
     #[prop(optional)] hidden_fields: Vec<String>,
     #[prop(optional)] inverse_connections: Vec<InverseConnectionData>,
 ) -> impl IntoView {
-    let schema_name_stored = StoredValue::new(schema_name);
-    let schema_connections = StoredValue::new(schema_connections);
-    let record_values = StoredValue::new(record_values);
-    let hidden_fields = StoredValue::new(hidden_fields);
-    let inverse_connections = StoredValue::new(inverse_connections);
-
-    let (style_sheet, class_names) = turf::inline_style_sheet_values! {
-        .Card { width: 100%; margin: 0; }
+    let body = if schema_connections.is_empty() && inverse_connections.is_empty() {
+        view! { <EmptyState message="No connections" /> }.into_any()
+    } else {
+        let outgoing = schema_connections
+            .into_iter()
+            .map(|c| {
+                let hidden = hidden_fields.contains(&c.from_field);
+                let ids = related_ids(&c.from_field, &record_values, &record_lists);
+                view! {
+                    <ConnectionRow
+                        schema_name=schema_name.clone()
+                        connection=c
+                        ids=ids
+                        hidden=hidden
+                    />
+                }
+            })
+            .collect_view();
+        let inbound = inverse_connections
+            .into_iter()
+            .map(|inv| view! { <InverseConnectionRow inv=inv /> })
+            .collect_view();
+        view! {
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHeaderCell><ValenceHelpColumnHeader label="Field" /></TableHeaderCell>
+                        <TableHeaderCell><ValenceHelpColumnHeader label="Points to" /></TableHeaderCell>
+                        <TableHeaderCell><ValenceHelpColumnHeader label="On delete" /></TableHeaderCell>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>{outgoing}{inbound}</TableBody>
+            </Table>
+        }
+        .into_any()
     };
 
     view! {
-        <style>{style_sheet}</style>
         <div id="valence-entity-connections" data-testid="valence-entity-connections-card" style="width: 100%;">
-            <Card class=class_names.card>
+            <Card>
                 <ValenceHelpCardHeader
                     title="Connections"
-                    description="Links from this record to other records."
+                    description="Links to and from other records."
                     info=view! {
                         <Caption1>
-                            "Outgoing links show where this record points. Referenced By lists other records that point here."
+                            "Each related record is its own link. Rows named schema.field are records in another schema that point here."
                         </Caption1>
                     }.into_any()
                 />
-                <CardContent>
-                    <Stack config=BODY_STACK>
-                        {move || {
-                            let conns = schema_connections.get_value();
-                            if conns.is_empty() {
-                                None
-                            } else {
-                                Some(view! {
-                                    <SectionTitle>"Outgoing"</SectionTitle>
-                                })
-                            }
-                        }}
-                        <For
-                            each=move || schema_connections.get_value()
-                            key=|c| format!("{}-{}", c.from_field, c.to_table)
-                            let:c
-                        >
-                            {
-                                let is_hidden = hidden_fields.with_value(|hf| hf.contains(&c.from_field));
-                                let value = if is_hidden {
-                                    REDACTED_VALUE.to_string()
-                                } else {
-                                    record_values.with_value(|rv| {
-                                        rv.get(&c.from_field).cloned().unwrap_or_default()
-                                    })
-                                };
-                                view! {
-                                    <ConnectionRow
-                                        schema_name=schema_name_stored.get_value()
-                                        from_field=c.from_field.clone()
-                                        to_table=c.to_table.clone()
-                                        label=c.label.clone()
-                                        value=value
-                                        cardinality=c.cardinality.clone()
-                                        on_delete=c.on_delete.clone()
-                                        target_trait=c.target_trait.clone().unwrap_or_default()
-                                        trait_source=c.trait_source.clone().unwrap_or_default()
-                                    />
-                                }
-                            }
-                        </For>
-
-                        {move || {
-                            let inv = inverse_connections.get_value();
-                            if inv.is_empty() {
-                                None
-                            } else {
-                                Some(view! {
-                                    <SectionTitle>"Referenced By"</SectionTitle>
-                                    <Caption1>"Other records pointing to this one."</Caption1>
-                                })
-                            }
-                        }}
-                        <For
-                            each=move || inverse_connections.get_value()
-                            key=|c| format!("inv-{}-{}", c.from_table, c.from_field)
-                            let:c
-                        >
-                            <InverseConnectionRow inv=c />
-                        </For>
-                    </Stack>
-                </CardContent>
+                <CardContent>{body}</CardContent>
             </Card>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::related_ids;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn list_values_give_one_id_each() {
+        let lists = BTreeMap::from([(
+            "tags".to_string(),
+            vec!["tag:tg_events".to_string(), "tag:tg_q2".to_string()],
+        )]);
+        let values = BTreeMap::from([("tags".to_string(), "tag:tg_events, tag:tg_q2".to_string())]);
+        assert_eq!(
+            related_ids("tags", &values, &lists),
+            vec!["tag:tg_events".to_string(), "tag:tg_q2".to_string()]
+        );
+    }
+
+    #[test]
+    fn single_value_and_empty_values() {
+        let values = BTreeMap::from([
+            ("owner".to_string(), "user:u_1".to_string()),
+            ("parent".to_string(), "null".to_string()),
+        ]);
+        let lists = BTreeMap::new();
+        assert_eq!(
+            related_ids("owner", &values, &lists),
+            vec!["user:u_1".to_string()]
+        );
+        assert!(related_ids("parent", &values, &lists).is_empty());
+        assert!(related_ids("missing", &values, &lists).is_empty());
     }
 }

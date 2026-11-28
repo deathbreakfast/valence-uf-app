@@ -321,6 +321,8 @@ pub async fn init_e2e_valence() {
     grant_valence_admin(&admin_ctx, "admin").await;
     demote_admin_from_super_user(&system).await;
 
+    crate::records_fixtures::seed_record_fixtures(&backend, &system).await;
+
     let fixtures = bootstrap_valence_fixtures(&system, &admin_ctx)
         .await
         .expect("bootstrap valence fixtures");

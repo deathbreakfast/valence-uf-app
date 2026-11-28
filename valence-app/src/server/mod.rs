@@ -86,8 +86,9 @@ pub use schemas::{
 };
 pub use traits::{get_trait, get_traits, get_traits_page};
 pub use types::{
-    DataUseRow, EntityView, ForeignKeyRef, Schema, SchemaEdge, SchemaField, SchemaMeta,
-    SchemaPrivacy, TraitDetail, TraitFieldInfo,
+    DataUseReach, DataUseRow, EntityHiddenView, EntityView, EntityViewResult, ForeignKeyRef,
+    OwnerSummary, Schema, SchemaEdge, SchemaField, SchemaMeta, SchemaPrivacy, TraitDetail,
+    TraitFieldInfo,
 };
 pub use valence_backend::{
     DeletionRunView, IterRunSummary, SchemaListItem, TraitListItem, VALENCE_ADMIN_PERMISSION,
@@ -109,8 +110,8 @@ pub(crate) use iters::{
 pub(crate) use schemas::SearchSchemaOrId;
 pub(crate) use types::{
     DeletionRequest, EntityPrivacyEvalCardData, EntityRecord, InverseConnectionData,
-    InverseSchemaConnection, Owner, OwnershipTransferRow, SampleRecord, SchemaConnection,
-    SchemaPrivacyCardData,
+    InverseSchemaConnection, Owner, OwnershipTransferRow, PolicyDisplay, PolicyDisplayRow,
+    SampleRecord, SchemaConnection, SchemaPrivacyCardData,
 };
 pub(crate) use valence_backend::{
     DeletionStepView, IterBatchView, IterEntityEvaluation, IterInfo, IterRowErrorView, IterRunView,
