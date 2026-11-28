@@ -6219,7 +6219,6 @@ dependencies = [
 [[package]]
 name = "valence-platform"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/valence-platform?branch=main#1a7b4c37b7b5ad12bf1d3a2419d56af31411bb5e"
 dependencies = [
  "anyhow",
  "async-trait",

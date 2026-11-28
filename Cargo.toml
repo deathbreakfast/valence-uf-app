@@ -195,3 +195,6 @@ uf-valence-backend-sql = { git = "https://github.com/deathbreakfast/valence", br
 uf-valence-schema-dsl = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
 uf-valence-data-use-scan = { git = "https://github.com/deathbreakfast/valence", branch = "main" }
 
+# LOCAL-ONLY (do not commit): valence-platform with the Error::Conflict arm.
+[patch."https://github.com/unified-field-dev/valence-platform"]
+valence-platform = { path = "/tmp/ux-val-records/valence-platform/valence-platform" }
