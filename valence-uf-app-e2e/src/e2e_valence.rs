@@ -432,7 +432,7 @@ pub struct RunFixtureIds {
     pub request_deletion_run_id: String,
     /// A failed deletion run with a stored Restrict failure.
     pub failed_deletion_run_id: String,
-    /// A throwaway user record for Delete this record.
+    /// A throwaway `iter_note` record for Delete this record.
     pub deletable_entity_id: String,
 }
 
@@ -528,7 +528,7 @@ pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
     .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     let deletable_entity_id = format!("e2e_del_{tag}");
-    seed_user(&deletable_entity_id, true, &system).await;
+    crate::iter_lab_schema::seed_iter_note(&deletable_entity_id, &system).await?;
 
     Ok(RunFixtureIds {
         pending_iter_run_id,

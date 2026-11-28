@@ -1,4 +1,4 @@
-import { test, expect, seedAuth, waitForHydrated } from "./fixtures";
+import { test, expect, seedAuth, waitForHydrated, ITER_LAB_SCHEMA } from "./fixtures";
 
 test.use({ timezoneId: "UTC" });
 
@@ -6,7 +6,7 @@ test.describe("pw-valence-delete-record", () => {
   test("pw-delete-record-hidden-without-admin", async ({ page }) => {
     const seeded = await seedAuth(page, "outsider");
     await page.goto(
-      `/valence/schema/${seeded.fixtures.schema_name}/id/${encodeURIComponent(seeded.fixtures.deletable_entity_id)}`,
+      `/valence/schema/${ITER_LAB_SCHEMA}/id/${encodeURIComponent(seeded.fixtures.deletable_entity_id)}`,
       { waitUntil: "domcontentloaded" },
     );
     await waitForHydrated(page);
@@ -17,8 +17,8 @@ test.describe("pw-valence-delete-record", () => {
 
   test("pw-delete-record-queues-a-run", async ({ page }) => {
     const seeded = await seedAuth(page, "admin");
-    const { schema_name, deletable_entity_id } = seeded.fixtures;
-    await page.goto(`/valence/schema/${schema_name}/id/${encodeURIComponent(deletable_entity_id)}`, {
+    const { deletable_entity_id } = seeded.fixtures;
+    await page.goto(`/valence/schema/${ITER_LAB_SCHEMA}/id/${encodeURIComponent(deletable_entity_id)}`, {
       waitUntil: "domcontentloaded",
     });
     await waitForHydrated(page);

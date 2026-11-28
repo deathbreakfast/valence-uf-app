@@ -222,11 +222,14 @@ pub fn ValenceDeletionIndexPage() -> impl IntoView {
                             }
                             paging=PagingMode::Paged
                             features=DataTableFeatures::LIST_VIEW
-                            list_view=ListViewConfig::new("what").with_secondary_fields(vec![
-                                "status".into(),
-                                "requested_by".into(),
-                                "due".into(),
-                            ])
+                            list_view=ListViewConfig::new("what")
+                                .with_secondary_fields(vec![
+                                    "status".into(),
+                                    "requested_by".into(),
+                                    "reason".into(),
+                                    "progress".into(),
+                                ])
+                                .with_breakpoint_px(768)
                             columns=deletion_columns()
                             sortable=false
                             loading_style=DataTableLoadingStyle::SkeletonRows(5)
