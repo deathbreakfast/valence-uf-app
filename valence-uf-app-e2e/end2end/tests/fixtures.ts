@@ -437,6 +437,26 @@ export async function seedAuth(
   }>;
 }
 
+export type StorageScenario =
+  | "measured"
+  | "empty"
+  | "stale"
+  | "estimated"
+  | "failed"
+  | "no_copies_no_price";
+
+/** Loads one storage scenario into the harness Spectra and clears saved cost settings. */
+export async function seedStorage(
+  page: Page,
+  scenario: StorageScenario,
+  opts?: { chronon?: boolean },
+) {
+  const res = await page.request.post("/api/test/seed-storage", {
+    data: { scenario, chronon: opts?.chronon ?? false, reset_settings: true },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
 async function bootState(page: Page): Promise<"ready" | "error" | "loading"> {
   return page.evaluate(() => {
     const html = document.documentElement;

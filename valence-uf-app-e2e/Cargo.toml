@@ -38,6 +38,7 @@ orbital = { workspace = true, default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 simple_logger = { version = "5", optional = true }
+spectra = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 tower-http = { version = "0.6", features = ["fs"], optional = true }
 tower-sessions = { workspace = true, optional = true }
@@ -98,6 +99,7 @@ ssr = [
     "dep:valence-platform",
     "dep:uuid",
     "dep:data-use-probe-product",
+    "dep:spectra",
 ]
 
 [[bin]]

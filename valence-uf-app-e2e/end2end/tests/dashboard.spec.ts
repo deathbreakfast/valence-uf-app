@@ -1,4 +1,11 @@
-import { test, expect, seedAuth, waitForHydrated, expandShellNav } from "./fixtures";
+import {
+  test,
+  expect,
+  seedAuth,
+  seedStorage,
+  waitForHydrated,
+  expandShellNav,
+} from "./fixtures";
 
 test.use({ timezoneId: "UTC" });
 
@@ -101,5 +108,41 @@ test.describe("pw-valence-dashboard", () => {
       timeout: 60_000,
     });
     await expect(denied).toContainText("spectra.query");
+  test("pw-dashboard-storage-card-admin", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "measured");
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const card = page.getByTestId("dashboard-storage-card");
+    await expect(card).toBeVisible({ timeout: 60_000 });
+    await expect(card).toContainText("Measured");
+    await expect(page.getByTestId("dashboard-storage-size")).not.toContainText("Not measured");
+    await expect(page.getByTestId("dashboard-storage-change")).toContainText("+");
+    await page.getByTestId("dashboard-storage-open").getByRole("link").click();
+    await expect(page.getByTestId("valence-storage-page")).toBeVisible({
+      timeout: 60_000,
+    });
+  });
+
+  test("pw-dashboard-storage-card-not-measured", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "empty");
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("dashboard-storage-size")).toContainText("Not measured", {
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("dashboard-storage-card")).toContainText("Not measured yet");
+  });
+
+  test("pw-dashboard-storage-card-hidden-for-members", async ({ page }) => {
+    await seedAuth(page, "outsider");
+    await seedStorage(page, "measured");
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("dashboard-my-data-stats-card")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("dashboard-storage-card")).toHaveCount(0);
   });
 });

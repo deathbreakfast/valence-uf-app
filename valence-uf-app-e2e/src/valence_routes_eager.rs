@@ -13,8 +13,8 @@ use leptos_router::{
 use valence_app::{
     ValenceDashboardPage, ValenceDeletionIndexPage, ValenceDeletionRunPage, ValenceEntityPage,
     ValenceIterIndexPage, ValenceIterRunPage, ValenceLayout, ValenceMyDataPage,
-    ValenceSchemaIndexPage, ValenceSchemaPage, ValenceTraitDetailPage, ValenceTraitIndexPage,
-    ValenceUnscopedUsesPage,
+    ValenceSchemaIndexPage, ValenceSchemaPage, ValenceStoragePage, ValenceTraitDetailPage,
+    ValenceTraitIndexPage, ValenceUnscopedUsesPage,
 };
 
 /// Same paths as [`valence_app::ValenceRoutes`], without Lazy route views.
@@ -34,6 +34,7 @@ pub fn ValenceRoutesEager() -> impl leptos_router::MatchNestedRoutes + Clone {
             <Route path=path!("unscoped-uses") view=ValenceUnscopedUsesPage />
             <Route path=path!("iters") view=ValenceIterIndexPage />
             <Route path=path!("deletions") view=ValenceDeletionIndexPage />
+            <Route path=path!("storage") view=ValenceStoragePage />
         </ParentRoute>
     }
     .into_inner()
