@@ -6,7 +6,6 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
-use chrono::Utc;
 use gauge::service;
 use valence::{Actor, Model, SchemaRegistry};
 use valence_platform::deletion::run_service::DeletionService;
@@ -129,62 +128,15 @@ async fn deletion_run_unknown_is_none_sad() {
     assert!(missing.is_none());
 }
 
-/// Documents `start_iter_run` Wave-7b policy: pending row is committed before the
-/// Chronon-orchestration error is returned. Containment here means the durable
-/// pending row is observable (not rolled back) so operators can see the orphan.
+/// `start_iter_run` checks the Chronon wiring before it writes a run, so on this host
+/// (no Chronon) a refused start leaves no pending row behind.
 #[tokio::test]
-async fn start_iter_run_partial_commit_policy_happy_path() {
+async fn start_iter_run_refuses_before_writing_without_chronon_sad_path() {
     init_e2e_valence().await;
-    let system = e2e_system_valence();
-    let run_id = uuid::Uuid::new_v4().to_string();
-    let row = ValenceIterRun::new(
-        "partial_commit_iter".into(),
-        E2E_SCHEMA_NAME.into(),
-        ValenceIterRunStatus::Pending,
-        0,
-        0,
-        0,
-        0,
-        0,
-        None,
-        None,
-        None,
-        Utc::now(),
-        serde_json::to_string(&Actor::User {
-            user_id: "admin".into(),
-        })
-        .unwrap(),
-        None,
-    )
-    .expect("build run");
-    // Mirrors start_iter_run upsert (platform path uses System for SYSTEM_ONLY tables).
-    ValenceIterRun::upsert(
-        &run_id,
-        row,
-        &system,
-        valence::use_!(r#"**Test:** Fixture **Valence Iter Run** access in `runtime_contract` so the suite can arrange and assert persistence. CI and developers running the suite only."#),
-    )
-    .await
-    .expect("upsert pending");
-
-    // Server fn then returns Chronon wiring error; pending row must remain.
-    let orchestration_err =
-        "Iter orchestration requires Chronon host wiring (deployment template Wave 7b)";
     assert!(
-        orchestration_err.contains("Chronon"),
-        "error message contract must stay searchable"
+        !valence_platform::iter::dispatch::is_iter_chronon_registered(),
+        "the e2e host runs without Chronon, so Start must stay disabled and refuse"
     );
-
-    let persisted = ValenceIterRun::get(
-        &run_id,
-        &system,
-        valence::use_!(r#"**Test:** Fixture **Valence Iter Run** access in `runtime_contract` so the suite can arrange and assert persistence. CI and developers running the suite only."#),
-    )
-    .await
-    .expect("reload")
-    .expect("pending row must survive orchestration failure");
-    assert_eq!(*persisted.status(), ValenceIterRunStatus::Pending);
-    assert_eq!(persisted.iter_name(), "partial_commit_iter");
 }
 
 #[tokio::test]

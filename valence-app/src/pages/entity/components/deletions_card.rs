@@ -1,9 +1,16 @@
 use leptos::prelude::*;
-use orbital::components::{Body1, Card, CardContent, CardHeader, EmptyState};
+use orbital::components::{Card, CardContent, EmptyState};
 use orbital::primitives::*;
+use uf_product::primitives::Timestamp;
 
 use crate::components::{bordered_table_styles, ValenceHelpCardHeader};
-use crate::server::DeletionRequest;
+use crate::pages::schema::components::deletion_run_status_badge::DeletionRunStatusBadge;
+use crate::server::{short_id, DeletionRequest};
+
+/// `requested_at` as sent today may still carry the JSON quotes; drop them so Timestamp parses.
+fn bare_instant(raw: &str) -> String {
+    raw.trim().trim_matches('"').to_string()
+}
 
 #[component]
 pub fn EntityDeletionsCard(deletions: Vec<DeletionRequest>) -> impl IntoView {
@@ -12,9 +19,6 @@ pub fn EntityDeletionsCard(deletions: Vec<DeletionRequest>) -> impl IntoView {
 
     let (style_sheet, class_names) = turf::inline_style_sheet_values! {
         .Card { width: 100%; margin: 0; }
-        .Code {
-            font-family: var(--fontFamilyMonospace);
-        }
     };
 
     view! {
@@ -22,16 +26,16 @@ pub fn EntityDeletionsCard(deletions: Vec<DeletionRequest>) -> impl IntoView {
         <style>{table_styles.sheet.clone()}</style>
         <div id="valence-entity-deletions" data-testid="valence-entity-deletions-card" style="width: 100%;">
             <Card class=class_names.card>
-                                    <ValenceHelpCardHeader
-                        title="Deletions"
-                        description="Delete requests involving this record and their status."
-                    />
+                <ValenceHelpCardHeader
+                    title="Deletions"
+                    description="Requests to remove this record."
+                />
                 <CardContent>
                     {move || {
                         let dels = deletions.get_value();
                         if dels.is_empty() {
                             view! {
-                                <EmptyState message="No active deletions" />
+                                <EmptyState message="No deletions for this record." />
                             }.into_any()
                         } else {
                             view! {
@@ -53,15 +57,13 @@ pub fn EntityDeletionsCard(deletions: Vec<DeletionRequest>) -> impl IntoView {
                                                 >
                                                     <TableRow>
                                                         <TableCell>
-                                                            <code class=class_names.code>{d.id.clone()}</code>
+                                                            <code class=table_styles.code.clone() title=d.id.clone()>{short_id(&d.id)}</code>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <Badge>{d.status.clone()}</Badge>
+                                                            <DeletionRunStatusBadge status=d.status.clone() />
                                                         </TableCell>
                                                         <TableCell>
-                                                            <Body1 class=table_styles.subtle.clone()>
-                                                                {d.requested_at.clone()}
-                                                            </Body1>
+                                                            <Timestamp value=bare_instant(&d.requested_at) />
                                                         </TableCell>
                                                     </TableRow>
                                                 </For>
@@ -75,5 +77,19 @@ pub fn EntityDeletionsCard(deletions: Vec<DeletionRequest>) -> impl IntoView {
                 </CardContent>
             </Card>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bare_instant;
+
+    #[test]
+    fn quoted_instants_lose_their_quotes() {
+        assert_eq!(
+            bare_instant("\"2026-11-01T10:00:00Z\""),
+            "2026-11-01T10:00:00Z"
+        );
+        assert_eq!(bare_instant("2026-11-01T10:00:00Z"), "2026-11-01T10:00:00Z");
     }
 }

@@ -135,6 +135,24 @@ pub async fn list_iter_runs(
     }
 }
 
+/// Whether this host can start iters: Chronon must be wired for the iter orchestrator.
+#[uf_product_macros::server]
+pub async fn host_can_run_iters() -> Result<bool, ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        super::helpers::require_authenticated_session().await?;
+        Ok(valence_platform::iter::dispatch::is_iter_chronon_registered())
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        unreachable!("Server functions require SSR feature")
+    }
+}
+
+/// Message `start_iter_run` returns on a host without Chronon. No run row is written.
+pub const ITERS_NEED_CHRONON: &str =
+    "Iters can't start on this host: it doesn't run Chronon, which iters need to schedule their batches.";
+
 #[uf_product_macros::server(permission = "ValenceAdmin")]
 pub(crate) async fn start_iter_run(
     schema_name: String,
@@ -142,14 +160,16 @@ pub(crate) async fn start_iter_run(
 ) -> Result<String, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
-        use chrono::Utc;
         use higgs::Higgs;
-        use valence::Model;
-        use valence_platform::{ValenceIterRun, ValenceIterRunStatus};
+        use valence_platform::iter::run_service::{IterRunOptions, IterService};
 
         validate_iter_name(&iter_name).map_err(super::helpers::validation_error)?;
         let ctx = Higgs::from_request().await?;
         require_session(&ctx)?;
+        // Check the wiring before writing anything, so a refused start leaves no pending row.
+        if !valence_platform::iter::dispatch::is_iter_chronon_registered() {
+            return Err(super::helpers::validation_message(ITERS_NEED_CHRONON));
+        }
         let v = ctx
             .valence()
             .map_err(|e| super::helpers::auth_error(e.to_string()))?;
@@ -164,44 +184,16 @@ pub(crate) async fn start_iter_run(
             )));
         }
 
-        let viewer = ctx
-            .valence()
-            .map_err(|e| super::helpers::auth_error(format!("viewer valence: {e}")))?;
         let initiated_by =
-            serde_json::to_string(viewer.actor()).unwrap_or_else(|_| "\"unknown\"".to_string());
-
-        let run_id = uuid::Uuid::new_v4().to_string();
-        let row = ValenceIterRun::new(
-            iter_name,
-            table,
-            ValenceIterRunStatus::Pending,
-            0,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            None,
-            Utc::now(),
-            initiated_by,
-            None,
-        )
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-        ValenceIterRun::upsert(
-            &run_id,
-            row,
+            serde_json::to_string(v.actor()).unwrap_or_else(|_| "\"unknown\"".to_string());
+        IterService::start(
             &v,
-            valence::use_!(r#"From the **Valence operator UI**, we **create an iter run** (full schema or single entity) so background workers can walk rows. Operators who start the run use this record to track progress."#),
+            &iter_name,
+            &table,
+            IterRunOptions::default().initiated_by(initiated_by),
         )
         .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-
-        // Chronon orchestration is composed by deployment shells (Wave 7b), not standalone uf-app.
-        let _ = ctx;
-        return Err(super::helpers::validation_message(
-            "Iter orchestration requires Chronon host wiring (deployment template Wave 7b)",
-        ));
+        .map_err(|e| super::helpers::io_error(format!("{e}")))
     }
     #[cfg(not(feature = "ssr"))]
     {
@@ -357,8 +349,37 @@ pub async fn run_iter_on_entity(
     }
 }
 
+/// Iter run detail plus who started it and the time left at the current rate.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct IterRunDetail {
+    /// The run's counters and status.
+    pub run: IterRunView,
+    /// Display name of whoever started the run.
+    pub started_by: String,
+    /// Seconds left at the current rate, while the run is active and has made progress.
+    pub eta_seconds: Option<i64>,
+}
+
+/// Rows handled so far: changed, skipped and failed.
+pub fn iter_rows_done(run: &IterRunView) -> i64 {
+    run.processed_rows + run.skipped_rows + run.failed_rows
+}
+
+/// Whether a run status is still pending or processing (Cancel applies).
+pub fn iter_run_is_active(status: &str) -> bool {
+    matches!(status, "pending" | "scanning" | "processing")
+}
+
+/// Seconds left at the current rate: elapsed time scaled by the share of rows still to go.
+pub fn eta_seconds_at_rate(elapsed_seconds: i64, done: i64, total: i64) -> Option<i64> {
+    if done <= 0 || total <= done || elapsed_seconds <= 0 {
+        return None;
+    }
+    Some(elapsed_seconds.saturating_mul(total - done) / done)
+}
+
 #[uf_product_macros::server]
-pub async fn get_iter_run(run_id: String) -> Result<Option<IterRunView>, ServerFnError> {
+pub async fn get_iter_run(run_id: String) -> Result<Option<IterRunDetail>, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
         use valence::Model;
@@ -373,7 +394,10 @@ pub async fn get_iter_run(run_id: String) -> Result<Option<IterRunView>, ServerF
         )
         .await
         .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-        Ok(r.map(|run| IterRunView {
+        let Some(run) = r else {
+            return Ok(None);
+        };
+        let view = IterRunView {
             run_id: run_id.clone(),
             iter_name: run.iter_name().clone(),
             target_table: run.target_table().clone(),
@@ -386,6 +410,22 @@ pub async fn get_iter_run(run_id: String) -> Result<Option<IterRunView>, ServerF
             created_at: run.created_at().to_rfc3339(),
             error_message: run.error_message().cloned(),
             target_row_id: run.target_row_id().cloned(),
+        };
+        let started_by = super::session::actor_display_name(
+            &serde_json::Value::String(run.initiated_by().clone()),
+            &v,
+        )
+        .await;
+        let eta_seconds = if iter_run_is_active(&view.status) {
+            let elapsed = (chrono::Utc::now() - *run.created_at()).num_seconds();
+            eta_seconds_at_rate(elapsed, iter_rows_done(&view), view.total_rows)
+        } else {
+            None
+        };
+        Ok(Some(IterRunDetail {
+            run: view,
+            started_by,
+            eta_seconds,
         }))
     }
     #[cfg(not(feature = "ssr"))]
@@ -522,5 +562,31 @@ pub async fn cancel_iter_run(run_id: String) -> Result<(), ServerFnError> {
     {
         let _ = run_id;
         unreachable!("Server functions require SSR feature")
+    }
+}
+
+#[cfg(test)]
+mod run_math_tests {
+    use super::{eta_seconds_at_rate, iter_run_is_active};
+
+    #[test]
+    fn eta_scales_elapsed_time_by_rows_left() {
+        // 1,224 of 2,318 rows in 300 s leaves about 268 s.
+        assert_eq!(eta_seconds_at_rate(300, 1224, 2318), Some(268));
+    }
+
+    #[test]
+    fn eta_is_unknown_before_progress_and_after_the_end() {
+        assert_eq!(eta_seconds_at_rate(300, 0, 10), None);
+        assert_eq!(eta_seconds_at_rate(300, 10, 10), None);
+        assert_eq!(eta_seconds_at_rate(0, 5, 10), None);
+    }
+
+    #[test]
+    fn only_pending_and_processing_runs_are_active() {
+        assert!(iter_run_is_active("pending"));
+        assert!(iter_run_is_active("processing"));
+        assert!(!iter_run_is_active("completed"));
+        assert!(!iter_run_is_active("cancelled"));
     }
 }

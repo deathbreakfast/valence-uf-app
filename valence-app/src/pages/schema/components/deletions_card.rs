@@ -1,11 +1,11 @@
 use leptos::prelude::*;
 use orbital::components::{
-    Body1, Caption1, Card, CardContent, CardHeader, EmptyState, Stack, StackConfig, ThemeColor,
+    Caption1, Card, CardContent, CardHeader, EmptyState, Stack, StackConfig, ThemeColor,
 };
 use orbital::primitives::*;
 use turf::inline_style_sheet_values;
 
-use crate::server::{list_deletion_runs_for_schema, DeletionRunView};
+use crate::server::{list_deletion_runs_for_schema, DeletionRunDetail};
 
 use crate::components::ValenceHelpCardHeader;
 
@@ -51,13 +51,13 @@ pub fn SchemaDeletionsCard(schema_name: String) -> impl IntoView {
                         <Caption1 color=ThemeColor::NeutralForeground3>
                             "Recent deletion runs for this schema (root table)."
                         </Caption1>
-                        <Suspense fallback=move || view! { <Body1>"Loading deletions…"</Body1> }>
+                        <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }>
                             {move || match runs_res.get() {
                                 Some(Ok(runs)) => {
-                                    let runs: Vec<DeletionRunView> = runs;
+                                    let runs: Vec<DeletionRunDetail> = runs;
                                     if runs.is_empty() {
                                         view! {
-                                            <EmptyState message="No deletion runs yet" />
+                                            <EmptyState message="No deletions yet" />
                                         }.into_any()
                                     } else {
                                         view! {
@@ -66,17 +66,17 @@ pub fn SchemaDeletionsCard(schema_name: String) -> impl IntoView {
                                                     <Table class=class_names.table>
                                                         <TableHeader>
                                                             <TableRow>
-                                                                <TableHeaderCell>"Record"</TableHeaderCell>
-                                                                <TableHeaderCell>"Progress"</TableHeaderCell>
+                                                                <TableHeaderCell>"What"</TableHeaderCell>
                                                                 <TableHeaderCell>"Status"</TableHeaderCell>
+                                                                <TableHeaderCell>"Progress"</TableHeaderCell>
                                                                 <TableHeaderCell>"Requested"</TableHeaderCell>
-                                                                <TableHeaderCell>"Action"</TableHeaderCell>
+                                                                <TableHeaderCell>"Due by"</TableHeaderCell>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
                                                             <For
                                                                 each=move || runs.clone()
-                                                                key=|r| r.run_id.clone()
+                                                                key=|r| r.run.run_id.clone()
                                                                 let:run
                                                             >
                                                                 <DeletionRunRow run=run />
@@ -90,10 +90,10 @@ pub fn SchemaDeletionsCard(schema_name: String) -> impl IntoView {
                                 }
                                 Some(Err(e)) => view! {
                                     <MessageBar intent=MessageBarIntent::Error>
-                                        {format!("{}", e)}
+                                        {crate::components::server_error_sentence(&e)}
                                     </MessageBar>
                                 }.into_any(),
-                                None => view! { <Body1>"…"</Body1> }.into_any(),
+                                None => view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }.into_any(),
                             }}
                         </Suspense>
                     </Stack>

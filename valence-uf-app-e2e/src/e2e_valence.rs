@@ -420,6 +420,125 @@ pub fn e2e_higgs_config() -> Arc<HiggsConfig> {
     Arc::clone(&state().higgs)
 }
 
+/// Runs created fresh for each seed call, so specs that cancel or delete don't share state.
+/// Every value is made up.
+#[derive(Clone, Debug, Default)]
+pub struct RunFixtureIds {
+    /// A pending iter run Cancel applies to.
+    pub pending_iter_run_id: String,
+    /// A completed iter run (no Cancel).
+    pub completed_iter_run_id: String,
+    /// A queued deletion run with a reason and a ticket.
+    pub request_deletion_run_id: String,
+    /// A failed deletion run with a stored Restrict failure.
+    pub failed_deletion_run_id: String,
+    /// A throwaway `iter_note` record for Delete this record.
+    pub deletable_entity_id: String,
+}
+
+async fn seed_iter_run(
+    system: &Valence,
+    status: ValenceIterRunStatus,
+    counts: [i64; 5],
+) -> anyhow::Result<String> {
+    let run_id = uuid::Uuid::new_v4().to_string();
+    let [total, scanned, processed, skipped, failed] = counts;
+    let row = ValenceIterRun::new(
+        E2E_ITER_NAME.to_string(),
+        E2E_SCHEMA_NAME.to_string(),
+        status,
+        total,
+        scanned,
+        processed,
+        skipped,
+        failed,
+        None,
+        None,
+        None,
+        Utc::now(),
+        serde_json::to_string(&Actor::User {
+            user_id: "admin".into(),
+        })
+        .unwrap_or_else(|_| "\"unknown\"".into()),
+        None,
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    ValenceIterRun::upsert(
+        &run_id,
+        row,
+        system,
+        valence::use_!(r#"**Test:** Fixture **Valence Iter Run** access in `e2e_valence` so the suite can arrange and assert persistence. CI and developers running the suite only."#),
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(run_id)
+}
+
+/// Create the per-seed runs and records described on [`RunFixtureIds`].
+pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
+    let system = e2e_system_valence();
+    let admin = e2e_admin_valence();
+    let tag = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+
+    let pending_iter_run_id =
+        seed_iter_run(&system, ValenceIterRunStatus::Pending, [40, 10, 8, 1, 1]).await?;
+    let completed_iter_run_id =
+        seed_iter_run(&system, ValenceIterRunStatus::Completed, [40, 40, 36, 4, 0]).await?;
+
+    let actor_json = serde_json::to_value(Actor::User {
+        user_id: "admin".into(),
+    })?;
+
+    let request_root = format!("e2e_req_{tag}");
+    seed_user(&request_root, true, &system).await;
+    let request_deletion_run_id =
+        DeletionService::create_run(E2E_SCHEMA_NAME, &request_root, actor_json.clone(), &admin)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    DeletionService::merge_run(
+        &request_deletion_run_id,
+        serde_json::json!({
+            "reason": "Closed the e2e account",
+            "ticket": "E2E-101",
+            "due_at": Utc::now() + chrono::Duration::days(30),
+        }),
+        &admin,
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let failed_root = format!("e2e_fail_{tag}");
+    seed_user(&failed_root, true, &system).await;
+    let failed_deletion_run_id =
+        DeletionService::create_run(E2E_SCHEMA_NAME, &failed_root, actor_json, &admin)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    DeletionService::merge_run(
+        &failed_deletion_run_id,
+        serde_json::json!({
+            "status": "failed",
+            "reason": "Club closed its e2e workspace",
+            "failure_kind": "restrict_violation",
+            "failure_table": "invoice",
+            "failure_message": "1 record(s) in invoice.account still point here through invoice_account",
+        }),
+        &admin,
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let deletable_entity_id = format!("e2e_del_{tag}");
+    crate::iter_lab_schema::seed_iter_note(&deletable_entity_id, &system).await?;
+
+    Ok(RunFixtureIds {
+        pending_iter_run_id,
+        completed_iter_run_id,
+        request_deletion_run_id,
+        failed_deletion_run_id,
+        deletable_entity_id,
+    })
+}
+
 pub fn e2e_fixtures() -> FixtureIds {
     state().fixtures.lock().expect("fixtures").clone()
 }

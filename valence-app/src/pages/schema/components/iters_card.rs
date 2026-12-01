@@ -7,11 +7,16 @@ use orbital::components::{
 use orbital::primitives::*;
 use turf::inline_style_sheet_values;
 
-use crate::components::ValenceHelpCardHeader;
+use crate::components::{ActionErrorBar, NeedsAdmin, ValenceHelpCardHeader};
 use crate::pages::iter_index::IterRunRow;
 use crate::server::{
-    get_schema_iters, list_recent_iter_runs_for_schema, start_iter_run, IterInfo, IterRunSummary,
+    get_schema_iters, host_can_run_iters, list_recent_iter_runs_for_schema, start_iter_run,
+    use_viewer_admin, IterInfo, IterRunSummary,
 };
+
+/// Where hosts learn to wire Chronon for iters.
+const ITER_SETUP_GUIDE: &str =
+    "https://github.com/unified-field-dev/valence-platform#getting-started";
 
 const BODY_STACK: StackConfig = StackConfig {
     gap: FlexGap::Size(16),
@@ -48,6 +53,13 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
         |name| async move { get_schema_iters(name).await },
     );
 
+    let admin = use_viewer_admin();
+    let is_admin = Signal::derive(move || admin.get() == Some(true));
+    let host_res = LocalResource::new(host_can_run_iters);
+    // Unknown until the check returns; Start stays disabled until it says yes.
+    let host_ready = Signal::derive(move || matches!(host_res.get(), Some(Ok(true))));
+    let host_missing = Signal::derive(move || matches!(host_res.get(), Some(Ok(false))));
+
     let start_action = Action::new(move |(sname, iter): &(String, String)| {
         let sname = sname.clone();
         let iter = iter.clone();
@@ -75,7 +87,22 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
 
                         <div id="valence-schema-iter-start">
                         <SectionTitle>"Registered iters"</SectionTitle>
-                        <Suspense fallback=move || view! { <Body1>"Loading iters..."</Body1> }>
+                        <Show when=move || is_admin.get() && host_missing.get()>
+                            <div data-testid="valence-iter-host-warning">
+                                <MessageBar intent=MessageBarIntent::Warning>
+                                    <MessageBarBody>
+                                        <MessageBarTitle>"Iters can't start on this host"</MessageBarTitle>
+                                        "This host doesn't run Chronon, which iters need to schedule their batches. The iters are fine; ask whoever runs the host to add Chronon."
+                                    </MessageBarBody>
+                                    <MessageBarActions>
+                                        <a href=ITER_SETUP_GUIDE target="_blank" rel="noopener">
+                                            <Button appearance=ButtonAppearance::Secondary>"Setup guide"</Button>
+                                        </a>
+                                    </MessageBarActions>
+                                </MessageBar>
+                            </div>
+                        </Show>
+                        <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }>
                             {move || match iters_res.get() {
                                 Some(Ok(iters)) => {
                                     let iters: Vec<IterInfo> = iters;
@@ -90,7 +117,9 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
                                                     <TableHeader>
                                                         <TableRow>
                                                             <TableHeaderCell>"Iter"</TableHeaderCell>
-                                                            <TableHeaderCell class=class_names.action_col>"Start"</TableHeaderCell>
+                                                            <Show when=move || is_admin.get()>
+                                                                <TableHeaderCell class=class_names.action_col>"Start"</TableHeaderCell>
+                                                            </Show>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody>
@@ -100,7 +129,7 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
                                                             let:iter_info
                                                         >
                                                             {
-                                                                let iter_name = iter_info.name.clone();
+                                                                let iter_name = StoredValue::new(iter_info.name.clone());
                                                                 view! {
                                                                     <TableRow>
                                                                         <TableCell>
@@ -108,23 +137,29 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
                                                                                 {iter_info.name.clone()}
                                                                             </code>
                                                                         </TableCell>
-                                                                        <TableCell class=class_names.action_col>
-                                                                            <Button
-                                                                                appearance=ButtonAppearance::Primary
-                                                                                disabled=Signal::derive({
-                                                                                    let p = start_action.pending();
-                                                                                    move || p.get()
-                                                                                })
-                                                                                on_click=Callback::new(move |_| {
-                                                                                    start_action.dispatch((
-                                                                                        schema.get_value().clone(),
-                                                                                        iter_name.clone(),
-                                                                                    ));
-                                                                                })
-                                                                            >
-                                                                                "Start"
-                                                                            </Button>
-                                                                        </TableCell>
+                                                                        <Show when=move || is_admin.get()>
+                                                                            <TableCell class=class_names.action_col>
+                                                                                <div data-testid="valence-schema-iter-start-button">
+                                                                                    <Button
+                                                                                        appearance=ButtonAppearance::Primary
+                                                                                        disabled=Signal::derive({
+                                                                                            let p = start_action.pending();
+                                                                                            move || p.get() || !host_ready.get()
+                                                                                        })
+                                                                                        on_click={
+                                                                                            Callback::new(move |_| {
+                                                                                                start_action.dispatch((
+                                                                                                    schema.get_value().clone(),
+                                                                                                    iter_name.get_value(),
+                                                                                                ));
+                                                                                            })
+                                                                                        }
+                                                                                    >
+                                                                                        "Start"
+                                                                                    </Button>
+                                                                                </div>
+                                                                            </TableCell>
+                                                                        </Show>
                                                                     </TableRow>
                                                                 }
                                                             }
@@ -140,24 +175,25 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
                                         {format!("Failed to load iters: {}", e)}
                                     </MessageBar>
                                 }.into_any(),
-                                None => view! { <Body1>"Loading…"</Body1> }.into_any(),
+                                None => view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }.into_any(),
                             }}
                         </Suspense>
+                        {move || (admin.get() == Some(false)).then(|| view! { <NeedsAdmin what="Starting an iter" /> })}
 
-                        {move || start_action.value().get().and_then(|r| match r {
-                            Err(e) => Some(view! {
-                                <MessageBar intent=MessageBarIntent::Error>
-                                    {format!("Start failed: {}", e)}
-                                </MessageBar>
-                            }),
+                        {move || start_action.value().get().map(|r| match r {
+                            Err(e) => view! {
+                                <ActionErrorBar error=e verb="start iters" doing="Starting an iter" />
+                            }.into_any(),
                             Ok(run_id) => {
                                 let href = valence_backend::valence_iter_run_path(&schema.get_value(), &run_id);
-                                Some(view! {
+                                view! {
                                     <MessageBar intent=MessageBarIntent::Success>
-                                        <span>"Run started — "</span>
-                                        <A href=href>"open run"</A>
+                                        <MessageBarBody>"Run started."</MessageBarBody>
+                                        <MessageBarActions>
+                                            <A href=href><Button appearance=ButtonAppearance::Secondary>"Open run"</Button></A>
+                                        </MessageBarActions>
                                     </MessageBar>
-                                })
+                                }.into_any()
                             }
                         })}
                         </div>
@@ -166,7 +202,7 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
 
                         <div id="valence-schema-iter-runs">
                         <SectionTitle>"Recent iter runs"</SectionTitle>
-                        <Suspense fallback=move || view! { <Body1>"Loading recent runs…"</Body1> }>
+                        <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }>
                             {move || match recent_res.get() {
                                 Some(Ok(runs)) => {
                                     let runs: Vec<IterRunSummary> = runs;
@@ -205,10 +241,10 @@ pub fn ItersCard(schema_name: String) -> impl IntoView {
                                 }
                                 Some(Err(e)) => view! {
                                     <MessageBar intent=MessageBarIntent::Error>
-                                        {format!("Runs: {}", e)}
+                                        {crate::components::server_error_sentence(&e)}
                                     </MessageBar>
                                 }.into_any(),
-                                None => view! { <Body1>"…"</Body1> }.into_any(),
+                                None => view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }.into_any(),
                             }}
                         </Suspense>
                         </div>

@@ -3,8 +3,10 @@ use leptos_router::components::A;
 use orbital::components::{Body1, Caption1, Card, CardContent, CardHeader, Stack, StackConfig};
 use orbital::primitives::*;
 
-use crate::components::{bordered_table_styles, ValenceHelpCardHeader};
-use crate::server::{evaluate_iter_for_entity, run_iter_on_entity, IterEntityEvaluation};
+use crate::components::{bordered_table_styles, ActionErrorBar, NeedsAdmin, ValenceHelpCardHeader};
+use crate::server::{
+    evaluate_iter_for_entity, run_iter_on_entity, use_viewer_admin, IterEntityEvaluation,
+};
 
 const BODY_STACK: StackConfig = StackConfig {
     gap: FlexGap::Size(16),
@@ -39,6 +41,8 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
     });
 
     let pending = run_action.pending();
+    let admin = use_viewer_admin();
+    let is_admin = Signal::derive(move || admin.get() == Some(true));
 
     view! {
         <style>{style_sheet}</style>
@@ -52,7 +56,7 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                 <CardContent>
                     <Stack config=BODY_STACK>
                         <Caption1 class=table_styles.subtle.clone()>"Row-level operations"</Caption1>
-                        <Suspense fallback=move || view! { <Body1>"Loading iter evaluation…"</Body1> }>
+                        <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }>
                             {move || match eval_res.get() {
                                 Some(Ok(rows)) => {
                                     let rows: Vec<IterEntityEvaluation> = rows;
@@ -71,7 +75,9 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                                                             <TableRow>
                                                                 <TableHeaderCell>"Iter"</TableHeaderCell>
                                                                 <TableHeaderCell>"Evaluation"</TableHeaderCell>
-                                                                <TableHeaderCell class=class_names.action_col>"Action"</TableHeaderCell>
+                                                                <Show when=move || is_admin.get()>
+                                                                    <TableHeaderCell class=class_names.action_col>"Action"</TableHeaderCell>
+                                                                </Show>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
@@ -81,7 +87,7 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                                                                 let:row
                                                             >
                                                                 {
-                                                                    let iter_for_dispatch = row.iter_name.clone();
+                                                                    let iter_for_dispatch = StoredValue::new(row.iter_name.clone());
                                                                     let label = row.iter_name.clone();
                                                                     let should = row.should_run;
                                                                     let reason = row.reason.clone();
@@ -98,22 +104,28 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                                                                             <TableCell>
                                                                                 <Caption1>{eval_text}</Caption1>
                                                                             </TableCell>
-                                                                            <TableCell class=class_names.action_col>
-                                                                                <Button
-                                                                                    appearance=ButtonAppearance::Primary
-                                                                                    disabled=Signal::derive(move || pending.get())
-                                                                                    on_click=Callback::new(move |_| {
-                                                                                        let (s, e) = ctx.get_value();
-                                                                                        run_action.dispatch((
-                                                                                            s.clone(),
-                                                                                            e.clone(),
-                                                                                            iter_for_dispatch.clone(),
-                                                                                        ));
-                                                                                    })
-                                                                                >
-                                                                                    "Run"
-                                                                                </Button>
-                                                                            </TableCell>
+                                                                            <Show when=move || is_admin.get()>
+                                                                                <TableCell class=class_names.action_col>
+                                                                                    <div data-testid="valence-entity-iter-run-button">
+                                                                                        <Button
+                                                                                            appearance=ButtonAppearance::Primary
+                                                                                            disabled=Signal::derive(move || pending.get())
+                                                                                            on_click={
+                                                                                                Callback::new(move |_| {
+                                                                                                    let (s, e) = ctx.get_value();
+                                                                                                    run_action.dispatch((
+                                                                                                        s.clone(),
+                                                                                                        e.clone(),
+                                                                                                        iter_for_dispatch.get_value(),
+                                                                                                    ));
+                                                                                                })
+                                                                                            }
+                                                                                        >
+                                                                                            "Run"
+                                                                                        </Button>
+                                                                                    </div>
+                                                                                </TableCell>
+                                                                            </Show>
                                                                         </TableRow>
                                                                     }
                                                                 }
@@ -130,9 +142,10 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                                         {format!("{}", e)}
                                     </MessageBar>
                                 }.into_any(),
-                                None => view! { <Body1>"…"</Body1> }.into_any(),
+                                None => view! { <Skeleton><SkeletonItem width="100%" height="64px" /></Skeleton> }.into_any(),
                             }}
                         </Suspense>
+                        {move || (admin.get() == Some(false)).then(|| view! { <NeedsAdmin what="Running an iter" /> })}
 
                         {move || {
                             let (schema, _) = ctx.get_value();
@@ -141,16 +154,16 @@ pub fn EntityItersCard(schema_name: String, entity_id: String) -> impl IntoView 
                                     let href = valence_backend::valence_iter_run_path(&schema, &run_id);
                                     view! {
                                         <MessageBar intent=MessageBarIntent::Success>
-                                            <span>"Run enqueued — "</span>
-                                            <A href=href>"open run"</A>
+                                            <MessageBarBody>"Run queued."</MessageBarBody>
+                                            <MessageBarActions>
+                                                <A href=href><Button appearance=ButtonAppearance::Secondary>"Open run"</Button></A>
+                                            </MessageBarActions>
                                         </MessageBar>
                                     }
                                     .into_any()
                                 }
                                 Err(e) => view! {
-                                    <MessageBar intent=MessageBarIntent::Error>
-                                        {format!("Run failed: {}", e)}
-                                    </MessageBar>
+                                    <ActionErrorBar error=e verb="run iters" doing="Running an iter" />
                                 }
                                 .into_any(),
                             })

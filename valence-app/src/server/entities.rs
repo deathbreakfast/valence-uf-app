@@ -343,35 +343,3 @@ pub async fn get_entity_ownership_transfers(
         unreachable!("Server functions require SSR feature")
     }
 }
-
-#[uf_product_macros::server(permission = "ValenceAdmin")]
-pub async fn delete_entity_queue(
-    schema_name: String,
-    entity_id: String,
-) -> Result<String, ServerFnError> {
-    #[cfg(feature = "ssr")]
-    {
-        use higgs::Higgs;
-
-        validate_schema_name(&schema_name).map_err(super::helpers::validation_error)?;
-        validate_entity_id(&entity_id).map_err(super::helpers::validation_error)?;
-        let ctx = Higgs::from_request().await?;
-        require_session(&ctx)?;
-        let v = ctx
-            .valence()
-            .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-        let Some(table) = resolve_schema_table_name(&schema_name) else {
-            return Err(super::helpers::not_found_error("Unknown schema"));
-        };
-        let eid = normalize_entity_id_for_lookup(entity_id);
-        valence::admin_entity_delete::queue_delete_entity(table.as_str(), &eid, &v)
-            .await
-            .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-        Ok("Deletion queued".into())
-    }
-    #[cfg(not(feature = "ssr"))]
-    {
-        let _ = (schema_name, entity_id);
-        unreachable!("Server functions require SSR feature")
-    }
-}

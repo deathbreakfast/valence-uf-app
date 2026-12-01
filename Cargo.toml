@@ -181,3 +181,8 @@ orbital-discussion = { git = "https://github.com/unified-field-dev/orbital", bra
 orbital-history = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
 orbital-markdown = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
 orbital-style = { git = "https://github.com/unified-field-dev/orbital", branch = "main" }
+
+# TEMPORARY (ux-val-runs): deletion cancel/summary/failure/retry are on the deathbreakfast
+# fork's main until they reach unified-field-dev. Drop this section then.
+[patch."https://github.com/unified-field-dev/valence-platform"]
+valence-platform = { git = "https://github.com/deathbreakfast/valence-platform", branch = "main" }

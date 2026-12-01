@@ -1,39 +1,24 @@
 use leptos::prelude::*;
 use orbital::primitives::*;
 
-/// Badge for a Valence deletion run status string.
+use crate::server::deletion_status_label;
+
+/// Colour for a deletion run status: waiting and cancelled subtle, removing informative, done
+/// success, failed danger.
+pub fn deletion_status_color(status: &str) -> BadgeColor {
+    match status {
+        "processing" | "running" => BadgeColor::Informative,
+        "completed" => BadgeColor::Success,
+        "failed" => BadgeColor::Danger,
+        _ => BadgeColor::Subtle,
+    }
+}
+
+/// Badge for a Valence deletion run status, in words.
 #[component]
 pub fn DeletionRunStatusBadge(#[prop(into)] status: String) -> impl IntoView {
-    let (label, appearance, color) = match status.as_str() {
-        "pending" => (
-            "Pending".to_string(),
-            BadgeAppearance::Tint,
-            BadgeColor::Informative,
-        ),
-        "running" | "processing" => (status.clone(), BadgeAppearance::Tint, BadgeColor::Brand),
-        "completed" => (
-            "Completed".to_string(),
-            BadgeAppearance::Filled,
-            BadgeColor::Success,
-        ),
-        "failed" => (
-            "Failed".to_string(),
-            BadgeAppearance::Filled,
-            BadgeColor::Danger,
-        ),
-        "cancelled" => (
-            "Cancelled".to_string(),
-            BadgeAppearance::Outline,
-            BadgeColor::Warning,
-        ),
-        other => (
-            other.to_string(),
-            BadgeAppearance::Outline,
-            BadgeColor::Subtle,
-        ),
-    };
-
+    let color = deletion_status_color(&status);
     view! {
-        <Badge appearance=appearance color=color>{label}</Badge>
+        <Badge appearance=BadgeAppearance::Tint color=color>{deletion_status_label(&status)}</Badge>
     }
 }

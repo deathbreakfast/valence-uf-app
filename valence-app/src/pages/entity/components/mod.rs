@@ -5,6 +5,7 @@ pub mod fields_card;
 pub mod iters_card;
 pub mod owner_card;
 pub mod privacy_eval_card;
+pub mod queue_deletion_dialog;
 pub mod quick_actions_card;
 pub mod top_bar;
 

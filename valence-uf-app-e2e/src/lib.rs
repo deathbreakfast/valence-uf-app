@@ -9,6 +9,8 @@ mod e2e_valence;
 mod gate_demos;
 mod harness_auth_menu;
 #[cfg(feature = "ssr")]
+mod iter_lab_schema;
+#[cfg(feature = "ssr")]
 mod my_data_schemas;
 #[cfg(feature = "ssr")]
 pub mod seed;

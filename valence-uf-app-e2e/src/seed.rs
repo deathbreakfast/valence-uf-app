@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
 
-use crate::e2e_valence::e2e_fixtures;
+use crate::e2e_valence::{e2e_fixtures, fresh_run_fixtures};
 use crate::gate_demos::{write_e2e_auth_kind, E2eAuthKind};
 
 #[derive(Debug, Deserialize)]
@@ -28,6 +28,9 @@ pub async fn seed_data(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let fixtures = e2e_fixtures();
+    let runs = fresh_run_fixtures()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(serde_json::json!({
         "ok": true,
         "auth": kind.as_str(),
@@ -38,6 +41,11 @@ pub async fn seed_data(
             "iter_run_id": fixtures.iter_run_id,
             "deletion_run_id": fixtures.deletion_run_id,
             "iter_name": fixtures.iter_name,
+            "pending_iter_run_id": runs.pending_iter_run_id,
+            "completed_iter_run_id": runs.completed_iter_run_id,
+            "request_deletion_run_id": runs.request_deletion_run_id,
+            "failed_deletion_run_id": runs.failed_deletion_run_id,
+            "deletable_entity_id": runs.deletable_entity_id,
         }
     })))
 }

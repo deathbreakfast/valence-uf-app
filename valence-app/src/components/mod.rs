@@ -9,7 +9,9 @@ pub mod data_uses_panel;
 pub mod download;
 pub mod field_type;
 pub mod help;
+pub mod needs_admin;
 pub mod owner_identity;
+pub mod permission_error;
 pub mod valence_card;
 
 pub use bordered_table::bordered_table_styles;
@@ -22,5 +24,7 @@ pub use help::{
     InverseSchemaConnectionRow, OnDeleteHint, SchemaConnectionRow, TruncatedRecordLink,
     ValenceHelpCardHeader, ValenceHelpColumnHeader,
 };
+pub use needs_admin::{AdminOnly, NeedsAdmin, GAUGE_REQUESTS_PATH};
 pub use owner_identity::{ValenceOwnerIdentity, ValenceOwnerTransferHistory};
+pub use permission_error::{friendly_permission_error, server_error_sentence, ActionErrorBar};
 pub use valence_card::ValenceCard;
