@@ -48,6 +48,22 @@
 //!
 //! The reader pages through a run 1,000 rows at a time (the mem and SQLite backends cap a
 //! query there), so a run may hold any number of owner rows.
+//!
+//! ## Retention
+//!
+//! Keep both tables for [`STORAGE_RETENTION_DAYS`] (400 days): enough for the 30-day chart
+//! and the stale fallback, without unbounded growth. `spectra_schema!` has no per-table
+//! retention key, so the host sets it when it builds Spectra, by adding
+//! [`storage_retention_table_days`] to its retention config:
+//!
+//! ```ignore
+//! let mut retention = spectra::RetentionConfig::default();
+//! retention.table_days.extend(
+//!     valence_backend::storage::storage_retention_table_days()
+//!         .map(|(table, days)| (table.to_string(), days)),
+//! );
+//! let spectra = spectra::Spectra::builder()/* ... */.retention(retention).build()?;
+//! ```
 
 mod rows;
 #[cfg(feature = "spectra")]
@@ -81,3 +97,32 @@ pub const VALENCE_STORAGE_SCHEMA_DAILY: &str = "valence_storage_schema_daily";
 
 /// Spectra table with one row per owner and schema per daily run, plus each owner's `*` total.
 pub const VALENCE_STORAGE_OWNER_DAILY: &str = "valence_storage_owner_daily";
+
+/// Days the host keeps each storage table before Spectra's retention prune deletes rows.
+pub const STORAGE_RETENTION_DAYS: u32 = 400;
+
+/// Each storage table with [`STORAGE_RETENTION_DAYS`], for the host's Spectra retention
+/// config (`table_days`). See [Retention](self#retention).
+#[must_use]
+pub const fn storage_retention_table_days() -> [(&'static str, u32); 2] {
+    [
+        (VALENCE_STORAGE_SCHEMA_DAILY, STORAGE_RETENTION_DAYS),
+        (VALENCE_STORAGE_OWNER_DAILY, STORAGE_RETENTION_DAYS),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_storage_tables_keep_400_days() {
+        assert_eq!(
+            storage_retention_table_days(),
+            [
+                ("valence_storage_schema_daily", 400),
+                ("valence_storage_owner_daily", 400),
+            ]
+        );
+    }
+}
