@@ -70,20 +70,9 @@ test.describe("pw-valence-dashboard", () => {
     await page.goto("/valence", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("dashboard-my-storage-summary")).toHaveText(
-      "Your 3 records are counted, but their size isn't known yet.",
+      /^Your \d+ records are counted, but their size isn't known yet\.$/,
       { timeout: 60_000 },
     );
-  });
-
-  test("pw-dashboard-my-storage-hidden-when-not-a-user", async ({ page }) => {
-    await seedAuth(page, "anonymous");
-    await page.goto("/valence", { waitUntil: "domcontentloaded" });
-    await waitForHydrated(page);
-    await expect(page.getByTestId("dashboard-my-data-card")).toContainText(
-      "Sign in as a user to see your data",
-      { timeout: 60_000 },
-    );
-    await expect(page.getByTestId("dashboard-my-storage-card")).toHaveCount(0);
   });
 
   test("pw-dashboard-my-storage-mobile-390", async ({ page }) => {

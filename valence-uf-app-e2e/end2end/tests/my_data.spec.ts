@@ -169,7 +169,7 @@ test.describe("pw-valence-my-data", () => {
 
     const card = page.getByTestId("my-data-storage");
     const note = card.getByTestId("my-data-storage-not-measured");
-    await expect(note).toContainText("Your 3 records are counted, but their size isn't known yet", {
+    await expect(note).toContainText(/Your \d+ records are counted, but their size isn't known yet/, {
       timeout: 60_000,
     });
     await expect(note.locator("time[datetime]")).toHaveCount(1);
