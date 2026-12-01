@@ -1,51 +1,134 @@
 //! Harness-only storage scenarios for the Storage page specs.
 //!
-//! `POST /api/test/seed-storage {scenario, chronon, reset_settings}` builds a fresh in-memory
-//! Spectra holding one scenario's daily storage rows. [`provide_storage_context`] hands it
-//! (and, with `chronon: true`, a fake [`StorageRunHook`]) to every later request, so
-//! `get_site_storage` reads it from context. Each spec seeds its own scenario, so lane order
-//! never matters.
+//! [`install_storage_spectra`] installs, once at startup, the process Spectra whose event
+//! backend can be swapped. `POST /api/test/seed-storage {scenario, chronon, reset_settings}`
+//! swaps in a fresh in-memory backend holding one scenario's daily storage rows and, with
+//! `chronon: true`, installs a fake [`StorageRunHook`]. `get_site_storage` reads the global
+//! Spectra router, so every later request sees the scenario. Each spec seeds its own
+//! scenario, so lane order never matters.
 //!
 //! Scenarios: `measured` (two runs, the page must show only the newer one), `empty` (no
 //! rows), `stale` (one run three days old), `estimated`, `failed` (two schemas failed) and
 //! `no_copies_no_price` (replicas not visible).
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, OnceLock, RwLock};
 
+use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Duration, Utc};
-use leptos::prelude::provide_context;
 use serde::Deserialize;
-use serde_json::json;
-use spectra::spectra_core::EventStorageBackend;
+use serde_json::{json, Value};
+use spectra::spectra_core::{
+    EventAggregateResult, EventRow, EventStorageBackend, EventWriteRow, EventsAggregateFilter,
+    EventsQueryFilter, PruneOutcome, StorageEngineType, StorageStats,
+};
 use spectra::{MemEventsBackend, MemMetricsBackend, Spectra};
 use valence::{router_key, MEM_ENGINE_ID};
-use valence_app::{StorageRunHook, VALENCE_STORAGE_OWNER_DAILY, VALENCE_STORAGE_SCHEMA_DAILY};
+use valence_app::{
+    set_storage_run_hook, StorageRunHook, VALENCE_STORAGE_OWNER_DAILY, VALENCE_STORAGE_SCHEMA_DAILY,
+};
 
 use crate::e2e_router;
 
 /// Run id the fake Chronon hook returns.
 pub const E2E_STORAGE_RUN_ID: &str = "e2e-storage-run";
 
-struct Current {
-    spectra: Arc<Spectra>,
-    hook: Option<StorageRunHook>,
+/// Event backend that forwards to whichever in-memory backend the last seed installed.
+struct SwapEvents(RwLock<Arc<MemEventsBackend>>);
+
+impl SwapEvents {
+    fn current(&self) -> Arc<MemEventsBackend> {
+        Arc::clone(
+            &self
+                .0
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+
+    fn swap(&self, next: Arc<MemEventsBackend>) {
+        *self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = next;
+    }
 }
 
-static CURRENT: Mutex<Option<Current>> = Mutex::new(None);
-
-/// Provides the seeded Spectra and run hook to this request, when a spec seeded one.
-pub fn provide_storage_context() {
-    let guard = CURRENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(current) = guard.as_ref() {
-        provide_context(Arc::clone(&current.spectra));
-        if let Some(hook) = &current.hook {
-            provide_context(hook.clone());
-        }
+#[async_trait]
+impl EventStorageBackend for SwapEvents {
+    fn engine_type(&self) -> StorageEngineType {
+        self.current().engine_type()
     }
+
+    async fn append_row(
+        &self,
+        table: &str,
+        fields: &Value,
+        ts: DateTime<Utc>,
+        correlation_id: Option<&str>,
+    ) -> spectra::Result<()> {
+        self.current()
+            .append_row(table, fields, ts, correlation_id)
+            .await
+    }
+
+    async fn query_rows(&self, filter: EventsQueryFilter) -> spectra::Result<Vec<EventRow>> {
+        self.current().query_rows(filter).await
+    }
+
+    async fn query_aggregate(
+        &self,
+        filter: EventsAggregateFilter,
+    ) -> spectra::Result<EventAggregateResult> {
+        self.current().query_aggregate(filter).await
+    }
+
+    async fn event_stats(&self, table: &str) -> spectra::Result<StorageStats> {
+        self.current().event_stats(table).await
+    }
+
+    async fn prune_before(
+        &self,
+        table: &str,
+        before: DateTime<Utc>,
+        max_rows: u32,
+    ) -> spectra::Result<PruneOutcome> {
+        self.current().prune_before(table, before, max_rows).await
+    }
+
+    async fn append_rows_batch(&self, rows: &[EventWriteRow]) -> spectra::Result<()> {
+        self.current().append_rows_batch(rows).await
+    }
+}
+
+struct Installed {
+    events: Arc<SwapEvents>,
+    _spectra: Spectra,
+}
+
+static INSTALLED: OnceLock<Installed> = OnceLock::new();
+
+/// Builds the process Spectra (and its global router) over a swappable, empty event backend.
+///
+/// # Errors
+///
+/// When Spectra fails to build.
+pub fn install_storage_spectra() -> Result<(), String> {
+    if INSTALLED.get().is_some() {
+        return Ok(());
+    }
+    let events = Arc::new(SwapEvents(RwLock::new(Arc::new(MemEventsBackend::new()))));
+    let spectra = Spectra::builder()
+        .metrics_backend(Arc::new(MemMetricsBackend::new()))
+        .events_backend(Arc::clone(&events) as Arc<dyn EventStorageBackend>)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = INSTALLED.set(Installed {
+        events,
+        _spectra: spectra,
+    });
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]
@@ -244,6 +327,9 @@ pub async fn seed_storage(
     Json(body): Json<SeedStorageRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let fail = |e: String| (StatusCode::INTERNAL_SERVER_ERROR, e);
+    let installed = INSTALLED
+        .get()
+        .ok_or_else(|| fail("storage Spectra not installed".to_string()))?;
     if body.reset_settings {
         reset_settings().await.map_err(fail)?;
     }
@@ -251,21 +337,11 @@ pub async fn seed_storage(
     seed_events(&body.scenario, &events)
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let spectra = Spectra::builder()
-        .metrics_backend(Arc::new(MemMetricsBackend::new()))
-        .events_backend(events)
-        .build()
-        .map_err(|e| fail(e.to_string()))?;
-    let hook = body.chronon.then(|| {
+    installed.events.swap(events);
+    set_storage_run_hook(body.chronon.then(|| {
         StorageRunHook::new("/chronon/jobs/valence.storage-daily", || async {
             Ok(E2E_STORAGE_RUN_ID.to_string())
         })
-    });
-    *CURRENT
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Current {
-        spectra: Arc::new(spectra),
-        hook,
-    });
+    }));
     Ok(Json(json!({ "ok": true, "scenario": body.scenario })))
 }

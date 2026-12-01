@@ -7,8 +7,8 @@
 //! other fallbacks (stale, estimated, failed schemas, copies assumed, no price) live in
 //! [`banners`]; the cost settings dialog lives in [`settings`].
 //!
-//! A host that runs Chronon provides a [`StorageRunHook`] in Leptos context so the Daily
-//! storage run card can offer Run now and Open in Chronon. Without one the card says the run
+//! A host that runs Chronon installs a [`StorageRunHook`] so the Daily storage run card
+//! can offer Run now and Open in Chronon. Without one the card says the run
 //! isn't scheduled on this host.
 
 mod banners;
@@ -43,13 +43,15 @@ pub type StorageRunFuture =
 
 /// Lets a host that runs Chronon start `valence.storage-daily` from the Storage page.
 ///
-/// Provide it in the Leptos context of every request (the same closure that provides the
-/// Higgs config). `chronon_url` is where Open in Chronon goes, usually the job's page.
+/// Install it once at startup with [`set_storage_run_hook`]. A hook in the request's Leptos
+/// context wins over the installed one. `chronon_url` is where Open in Chronon goes, usually
+/// the job's page.
 ///
 /// ```rust,ignore
-/// provide_context(valence_app::StorageRunHook::new("/chronon/jobs/42", || async {
-///     chronon.run_now("valence.storage-daily").await.map_err(|e| e.to_string())
-/// }));
+/// valence_app::set_storage_run_hook(Some(valence_app::StorageRunHook::new(
+///     "/chronon/jobs/42",
+///     || async { chronon.run_now("valence.storage-daily").await.map_err(|e| e.to_string()) },
+/// )));
 /// ```
 #[cfg(feature = "ssr")]
 #[derive(Clone)]
@@ -92,6 +94,28 @@ impl std::fmt::Debug for StorageRunHook {
     }
 }
 
+#[cfg(feature = "ssr")]
+static STORAGE_RUN_HOOK: std::sync::RwLock<Option<StorageRunHook>> = std::sync::RwLock::new(None);
+
+/// Installs (or, with `None`, removes) the process-wide [`StorageRunHook`].
+#[cfg(feature = "ssr")]
+pub fn set_storage_run_hook(hook: Option<StorageRunHook>) {
+    *STORAGE_RUN_HOOK
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = hook;
+}
+
+/// The request's hook, else the installed one.
+#[cfg(feature = "ssr")]
+fn storage_run_hook() -> Option<StorageRunHook> {
+    use_context::<StorageRunHook>().or_else(|| {
+        STORAGE_RUN_HOOK
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    })
+}
+
 /// What the Storage page knows about the host's Chronon, when it runs one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StorageRunHost {
@@ -104,7 +128,7 @@ pub struct StorageRunHost {
 pub async fn get_storage_run_host() -> Result<Option<StorageRunHost>, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
-        Ok(use_context::<StorageRunHook>().map(|hook| StorageRunHost {
+        Ok(storage_run_hook().map(|hook| StorageRunHost {
             chronon_url: hook.chronon_url().to_string(),
         }))
     }
@@ -120,7 +144,7 @@ pub async fn get_storage_run_host() -> Result<Option<StorageRunHost>, ServerFnEr
 pub async fn run_storage_now() -> Result<String, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
-        let hook = use_context::<StorageRunHook>()
+        let hook = storage_run_hook()
             .ok_or_else(|| ServerFnError::new("unavailable: Chronon isn't running on this host"))?;
         hook.run().await.map_err(|e| {
             tracing::warn!(target: "valence_app::storage", error = %e, "storage run now failed");

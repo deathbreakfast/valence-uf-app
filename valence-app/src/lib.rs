@@ -342,14 +342,17 @@
 //!
 //! [`ValenceStoragePage`] at `/valence/storage` draws the site view for ValenceAdmin, with
 //! the cost settings dialog and a Storage card on the dashboard. A host that runs Chronon
-//! provides a [`StorageRunHook`] in request context so the page can offer Run now and Open
-//! in Chronon; without it the page says the daily run isn't scheduled on this host.
+//! installs a [`StorageRunHook`] with [`set_storage_run_hook`] so the page can offer Run now
+//! and Open in Chronon; without it the page says the daily run isn't scheduled on this host.
 //!
 //! ```rust,ignore
-//! provide_context(valence_app::StorageRunHook::new("/chronon/jobs/42", move || {
-//!     let chronon = chronon.clone();
-//!     async move { chronon.run_now(valence_app::STORAGE_DAILY_JOB).await.map_err(|e| e.to_string()) }
-//! }));
+//! valence_app::set_storage_run_hook(Some(valence_app::StorageRunHook::new(
+//!     "/chronon/jobs/42",
+//!     move || {
+//!         let chronon = chronon.clone();
+//!         async move { chronon.run_now(valence_app::STORAGE_DAILY_JOB).await.map_err(|e| e.to_string()) }
+//!     },
+//! )));
 //! ```
 //!
 //! ## Feature flags
@@ -447,7 +450,7 @@ pub use pages::storage::{
 };
 /// Host hook that lets the Storage page start the daily storage run in Chronon.
 #[cfg(feature = "ssr")]
-pub use pages::storage::{StorageRunFuture, StorageRunHook};
+pub use pages::storage::{set_storage_run_hook, StorageRunFuture, StorageRunHook};
 pub use pages::{
     ValenceDashboardPage, ValenceDeletionIndexPage, ValenceDeletionRunPage, ValenceEntityPage,
     ValenceIterIndexPage, ValenceIterRunPage, ValenceMyDataPage, ValenceSchemaIndexPage,
