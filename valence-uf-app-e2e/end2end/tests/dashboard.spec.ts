@@ -142,7 +142,7 @@ test.describe("pw-valence-dashboard", () => {
     await seedStorage(page, "measured");
     await page.goto("/valence", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await expect(page.getByTestId("dashboard-my-data-stats-card")).toBeVisible({
+    await expect(page.getByTestId("dashboard-my-data-card")).toBeVisible({
       timeout: 60_000,
     });
     await expect(page.getByTestId("dashboard-storage-card")).toHaveCount(0);
