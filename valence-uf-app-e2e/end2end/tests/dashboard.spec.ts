@@ -108,6 +108,8 @@ test.describe("pw-valence-dashboard", () => {
       timeout: 60_000,
     });
     await expect(denied).toContainText("spectra.query");
+  });
+
   test("pw-dashboard-storage-card-admin", async ({ page }) => {
     await seedAuth(page, "admin");
     await seedStorage(page, "measured");
