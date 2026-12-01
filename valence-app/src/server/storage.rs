@@ -40,6 +40,13 @@ fn session_user_id(v: &valence::Valence) -> Result<String, ServerFnError> {
     }
 }
 
+/// The owner id the storage tables use: the bare id, without the `user:` prefix an actor's id
+/// may carry.
+#[cfg(feature = "ssr")]
+fn bare_owner_id(user_id: &str) -> &str {
+    user_id.strip_prefix("user:").unwrap_or(user_id)
+}
+
 #[cfg(feature = "ssr")]
 fn log_read_error<T>(what: &str, result: &Result<T, valence_backend::storage::StorageReadError>) {
     if let Err(e) = result {
@@ -69,7 +76,8 @@ pub async fn get_my_storage() -> Result<MyStorageView, ServerFnError> {
 
         let (owner_snapshot, schema_snapshot) = match spectra_router() {
             Some(router) => {
-                let owner = latest_owner_snapshot(&router, &OwnerKey::user(&user_id)).await;
+                let owner =
+                    latest_owner_snapshot(&router, &OwnerKey::user(bare_owner_id(&user_id))).await;
                 log_read_error("owner", &owner);
                 let schemas = latest_schema_snapshot(&router).await;
                 log_read_error("schema", &schemas);
@@ -265,5 +273,16 @@ mod purpose_tests {
             let gaps = lint_purpose(&purpose, PurposeTier::S3);
             assert!(gaps.is_empty(), "purpose lint {gaps:?}: {purpose}");
         }
+    }
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod owner_id_tests {
+    use super::bare_owner_id;
+
+    #[test]
+    fn owner_id_drops_the_user_prefix() {
+        assert_eq!(bare_owner_id("user:u42"), "u42");
+        assert_eq!(bare_owner_id("u42"), "u42");
     }
 }
