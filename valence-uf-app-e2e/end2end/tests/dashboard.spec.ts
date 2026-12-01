@@ -49,6 +49,56 @@ test.describe("pw-valence-dashboard", () => {
     await expect(page.getByTestId("valence-my-data-page")).toBeVisible({ timeout: 60_000 });
   });
 
+  test("pw-dashboard-my-storage-card-links-to-your-data", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "measured", { price_per_gb_month: 0.023 });
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const card = page.getByTestId("dashboard-my-storage-card");
+    await expect(card.getByTestId("dashboard-my-storage-summary")).toHaveText(
+      "About 44 MB, which costs the site under $0.01 a month.",
+      { timeout: 60_000 },
+    );
+    await card.getByRole("link", { name: "See it by schema" }).click();
+    await expect(page).toHaveURL(/\/valence\/me#valence-my-data-storage$/);
+    await expect(page.getByTestId("my-data-storage")).toBeVisible({ timeout: 60_000 });
+  });
+
+  test("pw-dashboard-my-storage-not-measured", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "empty");
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("dashboard-my-storage-summary")).toHaveText(
+      "Your 3 records are counted, but their size isn't known yet.",
+      { timeout: 60_000 },
+    );
+  });
+
+  test("pw-dashboard-my-storage-hidden-when-not-a-user", async ({ page }) => {
+    await seedAuth(page, "anonymous");
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("dashboard-my-data-card")).toContainText(
+      "Sign in as a user to see your data",
+      { timeout: 60_000 },
+    );
+    await expect(page.getByTestId("dashboard-my-storage-card")).toHaveCount(0);
+  });
+
+  test("pw-dashboard-my-storage-mobile-390", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedAuth(page, "admin");
+    await seedStorage(page, "measured", { price_per_gb_month: 0.023 });
+    await page.goto("/valence", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const card = page.getByTestId("dashboard-my-storage-card");
+    await expect(card).toBeVisible({ timeout: 60_000 });
+    const fits = await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(fits).toBeTruthy();
+    await expect(card.getByRole("link", { name: "See it by schema" })).toBeVisible();
+  });
+
   test("pw-dashboard-search-no-match-stays", async ({ page }) => {
     await seedAuth(page, "admin");
     await page.goto("/valence", { waitUntil: "domcontentloaded" });

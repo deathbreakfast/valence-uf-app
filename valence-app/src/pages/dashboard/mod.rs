@@ -1,6 +1,7 @@
 mod charts;
 mod my_data_card;
 mod my_data_deletions_card;
+mod my_storage_card;
 mod permission_denied;
 mod platform_errors_card;
 mod platform_headline_card;
@@ -19,6 +20,7 @@ use orbital::components::{
 use charts::DashboardPlatformToolbar;
 use my_data_card::DashboardMyDataCard;
 use my_data_deletions_card::DashboardMyDataDeletionsCard;
+use my_storage_card::DashboardMyStorageCard;
 use platform_errors_card::DashboardPlatformErrorsCard;
 use platform_headline_card::DashboardPlatformHeadlineCard;
 use platform_reads_card::DashboardPlatformReadsCard;
@@ -149,6 +151,7 @@ pub fn ValenceDashboardPage() -> impl IntoView {
                 <AutoGrid min="280px" gap=SpacingSize::Size160>
                     <DashboardMyDataCard />
                     <DashboardMyDataDeletionsCard />
+                    <DashboardMyStorageCard />
                 </AutoGrid>
 
                 <Subtitle2>"Valence Platform"</Subtitle2>

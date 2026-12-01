@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, seedAuth, waitForHydrated, expandShellNav } from "./fixtures";
+import { test, expect, seedAuth, seedStorage, waitForHydrated, expandShellNav } from "./fixtures";
 
 // Fixture records `admin` owns (valence-uf-app-e2e/src/e2e_valence.rs).
 const MY_NOTE_IDS = ["e2e-my-note-1", "e2e-my-note-2"];
@@ -119,5 +119,79 @@ test.describe("pw-valence-my-data", () => {
     const stats = page.getByTestId("my-data-stats");
     const width = await stats.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(width).toBeTruthy();
+  });
+
+  test("pw-my-data-storage-by-schema", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "measured", { price_per_gb_month: 0.023 });
+    await page.goto("/valence/me", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+
+    const card = page.getByTestId("my-data-storage");
+    await expect(card).toContainText("Your storage", { timeout: 60_000 });
+    const stats = card.getByTestId("my-data-storage-stats");
+    await expect(stats).toContainText("About (size)");
+    await expect(stats).toContainText("44 MB");
+    await expect(stats).toContainText("Cost a month");
+    await expect(stats).toContainText("under $0.01");
+
+    const table = card.getByTestId("my-data-storage-table");
+    for (const header of ["Schema", "Records", "Size", "Worked out from"]) {
+      await expect(table.getByRole("columnheader", { name: header })).toBeVisible();
+    }
+    const row = table.getByRole("row", { name: /notification/ });
+    await expect(row).toContainText("18402");
+    await expect(row).toContainText("44 MB");
+    await expect(row).toContainText("1.7 KB a record on average");
+
+    const caption = card.getByTestId("my-data-storage-caption");
+    await expect(caption).toContainText(
+      "An estimate: your records times each schema's average record size, measured",
+    );
+    await expect(caption.locator("time[datetime]")).toHaveCount(1);
+    await expect(caption).toContainText("2 copies at $0.023 a GB each month");
+
+    // The card sits after the stat cards and before the account bar.
+    const order = await page.evaluate(() => {
+      const top = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top;
+      return [top("my-data-stats"), top("my-data-storage"), top("my-data-account")];
+    });
+    expect(order[0]).toBeLessThan(order[1]);
+    expect(order[1]).toBeLessThan(order[2]);
+  });
+
+  test("pw-my-data-storage-not-measured-yet", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await seedStorage(page, "empty");
+    await page.goto("/valence/me", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+
+    const card = page.getByTestId("my-data-storage");
+    const note = card.getByTestId("my-data-storage-not-measured");
+    await expect(note).toContainText("Your 3 records are counted, but their size isn't known yet", {
+      timeout: 60_000,
+    });
+    await expect(note.locator("time[datetime]")).toHaveCount(1);
+    await expect(card.getByTestId("my-data-storage-stats")).toHaveCount(0);
+    const table = card.getByTestId("my-data-storage-table");
+    await expect(table.getByRole("row", { name: /e2e_note/ })).toContainText("After the first run");
+    await expect(table.getByRole("row", { name: /e2e_note/ })).toContainText("2");
+  });
+
+  test("pw-my-data-storage-mobile-390", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedAuth(page, "admin");
+    await seedStorage(page, "measured", { price_per_gb_month: 0.023 });
+    await page.goto("/valence/me", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const card = page.getByTestId("my-data-storage");
+    const list = card.getByTestId("my-data-storage-list");
+    await expect(list).toBeVisible({ timeout: 60_000 });
+    await expect(card.getByTestId("my-data-storage-table")).toHaveCount(0);
+    await expect(list).toContainText("notification");
+    await expect(list).toContainText("1.7 KB a record on average");
+    const fits = await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(fits).toBeTruthy();
   });
 });
