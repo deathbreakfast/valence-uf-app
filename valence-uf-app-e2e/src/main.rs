@@ -17,6 +17,7 @@ use leptos_axum::{generate_route_list, LeptosRoutes};
 use tower_http::services::ServeDir;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 use valence_uf_app_e2e::seed::seed_data;
+use valence_uf_app_e2e::storage_fixtures::{install_storage_spectra, seed_storage};
 use valence_uf_app_e2e::{
     e2e_higgs_config, e2e_router, init_e2e_valence, inject_e2e_session_snapshot, shell,
     wire_gauge_permissions_bridge, App,
@@ -40,6 +41,7 @@ async fn serve() -> anyhow::Result<()> {
         catalog.crate_names().len()
     );
     init_e2e_valence().await;
+    install_storage_spectra().map_err(|e| anyhow::anyhow!("install storage Spectra: {e}"))?;
 
     let conf = get_configuration(None).expect("leptos config");
     let leptos_options = conf.leptos_options;
@@ -65,6 +67,7 @@ async fn serve() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/health", get(|| async { axum::http::StatusCode::OK }))
         .route("/api/test/seed-data", post(seed_data))
+        .route("/api/test/seed-storage", post(seed_storage))
         .nest_service("/pkg", ServeDir::new(pkg_dir))
         .nest_service("/fonts", ServeDir::new(fonts_dir))
         .leptos_routes_with_context(

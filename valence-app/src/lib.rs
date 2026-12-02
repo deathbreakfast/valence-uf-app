@@ -340,6 +340,21 @@
 //! }
 //! ```
 //!
+//! [`ValenceStoragePage`] at `/valence/storage` draws the site view for ValenceAdmin, with
+//! the cost settings dialog and a Storage card on the dashboard. A host that runs Chronon
+//! installs a [`StorageRunHook`] with [`set_storage_run_hook`] so the page can offer Run now
+//! and Open in Chronon; without it the page says the daily run isn't scheduled on this host.
+//!
+//! ```rust,ignore
+//! valence_app::set_storage_run_hook(Some(valence_app::StorageRunHook::new(
+//!     "/chronon/jobs/42",
+//!     move || {
+//!         let chronon = chronon.clone();
+//!         async move { chronon.run_now(valence_app::STORAGE_DAILY_JOB).await.map_err(|e| e.to_string()) }
+//!     },
+//! )));
+//! ```
+//!
 //! ## Feature flags
 //!
 //! | Flag | Effect |
@@ -367,6 +382,7 @@
 //! | `/valence/unscoped-uses` | [`ValenceUnscopedUsesPage`] | [`get_unscoped_data_uses`] |
 //! | `/valence/iters` | [`ValenceIterIndexPage`] | [`list_iter_runs`] |
 //! | `/valence/deletions` | [`ValenceDeletionIndexPage`] | [`list_deletion_runs`] |
+//! | `/valence/storage` | [`ValenceStoragePage`] | [`get_site_storage`], [`save_storage_settings`] (ValenceAdmin) |
 //! | `/valence/schemas`, `/valence/schemas/:schema_name`, `/valence/schemas/:schema_name/id/:entity_id` | — | Legacy redirects into the `/valence/schema/...` paths above |
 //!
 //! ## Examples
@@ -428,6 +444,13 @@ pub use lazy_routes::{
     ValenceSchemaIndexRoute, ValenceSchemaRoute, ValenceTraitDetailRoute, ValenceTraitIndexRoute,
     ValenceUnscopedUsesRoute,
 };
+pub use pages::storage::{
+    get_storage_run_host, run_storage_now, StorageRunHost, ValenceStoragePage, ValenceStorageRoute,
+    STORAGE_DAILY_JOB,
+};
+/// Host hook that lets the Storage page start the daily storage run in Chronon.
+#[cfg(feature = "ssr")]
+pub use pages::storage::{set_storage_run_hook, StorageRunFuture, StorageRunHook};
 pub use pages::{
     ValenceDashboardPage, ValenceDeletionIndexPage, ValenceDeletionRunPage, ValenceEntityPage,
     ValenceIterIndexPage, ValenceIterRunPage, ValenceMyDataPage, ValenceSchemaIndexPage,
@@ -538,6 +561,7 @@ pub fn ValenceRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
             <Route path=path!("unscoped-uses") view={Lazy::<ValenceUnscopedUsesRoute>::new()} />
             <Route path=path!("iters") view={Lazy::<ValenceIterIndexRoute>::new()} />
             <Route path=path!("deletions") view={Lazy::<ValenceDeletionIndexRoute>::new()} />
+            <Route path=path!("storage") view={Lazy::<ValenceStorageRoute>::new()} />
         </ParentRoute>
     }
     .into_inner()

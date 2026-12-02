@@ -14,6 +14,8 @@ mod iter_lab_schema;
 mod my_data_schemas;
 #[cfg(feature = "ssr")]
 pub mod seed;
+#[cfg(feature = "ssr")]
+pub mod storage_fixtures;
 mod valence_routes_eager;
 
 #[cfg(feature = "ssr")]
