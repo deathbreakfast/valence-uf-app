@@ -54,10 +54,11 @@
 //! Keep both tables for [`STORAGE_RETENTION_DAYS`] (400 days): enough for the 30-day chart
 //! and the stale fallback, without unbounded growth. `spectra_schema!` has no per-table
 //! retention key, so the host sets it when it builds Spectra, by adding
-//! [`storage_retention_table_days`] to its retention config:
+//! [`storage_retention_table_days`] to its retention config. `uf-spectra` does not
+//! re-export `RetentionConfig`, so the host depends on `spectra-runtime` for it:
 //!
 //! ```ignore
-//! let mut retention = spectra::RetentionConfig::default();
+//! let mut retention = spectra_runtime::RetentionConfig::default();
 //! retention.table_days.extend(
 //!     valence_backend::storage::storage_retention_table_days()
 //!         .map(|(table, days)| (table.to_string(), days)),
