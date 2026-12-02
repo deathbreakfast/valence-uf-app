@@ -1,5 +1,7 @@
 //! `/valence/me`: what Valence holds about the signed-in member, by schema.
 
+pub mod storage_card;
+
 use leptos::prelude::*;
 use leptos_router::components::A;
 use orbital::components::{
@@ -13,6 +15,8 @@ use orbital::components::{
 use orbital::primitives::{use_breakpoint_down, Breakpoint};
 
 use crate::components::download::download_text_file;
+use storage_card::MyDataStorageCard;
+
 use crate::server::{get_my_data, DownloadMyData, MyData, MyDataRecord, MyDataSchema};
 
 /// Lepton's account settings page, where a member closes their account.
@@ -131,6 +135,8 @@ fn MyDataBody(data: MyData) -> impl IntoView {
                     />
                 </AutoGrid>
             </div>
+
+            <MyDataStorageCard />
 
             <div id="valence-my-data-account" data-testid="my-data-account">
                 <MessageBar intent=MessageBarIntent::Info layout=MessageBarLayout::Multiline>

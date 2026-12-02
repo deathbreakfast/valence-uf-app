@@ -29,7 +29,7 @@ use valence_app::{
     set_storage_run_hook, StorageRunHook, VALENCE_STORAGE_OWNER_DAILY, VALENCE_STORAGE_SCHEMA_DAILY,
 };
 
-use crate::e2e_router;
+use crate::{e2e_router, e2e_system_valence};
 
 /// Run id the fake Chronon hook returns.
 pub const E2E_STORAGE_RUN_ID: &str = "e2e-storage-run";
@@ -140,6 +140,9 @@ pub struct SeedStorageRequest {
     /// Delete the saved cost settings first.
     #[serde(default)]
     pub reset_settings: bool,
+    /// Save this price per GB each month (USD) in the cost settings, after any reset.
+    #[serde(default)]
+    pub price_per_gb_month: Option<f64>,
 }
 
 /// One schema row in a run.
@@ -323,6 +326,27 @@ async fn reset_settings() -> Result<(), String> {
     }
 }
 
+/// Writes the cost settings row straight to the harness backend, so Your data shows a cost.
+async fn write_price(price_per_gb_month: f64) -> Result<(), String> {
+    let table = "valence_storage_settings";
+    e2e_system_valence()
+        .backend_for_table(table)
+        .map_err(|e| e.to_string())?
+        .upsert_record(
+            table,
+            "site",
+            json!({
+                "id": "site",
+                "price_per_gb_month": price_per_gb_month,
+                "currency": "USD",
+                "updated_at": Utc::now().to_rfc3339(),
+            }),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub async fn seed_storage(
     Json(body): Json<SeedStorageRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -332,6 +356,9 @@ pub async fn seed_storage(
         .ok_or_else(|| fail("storage Spectra not installed".to_string()))?;
     if body.reset_settings {
         reset_settings().await.map_err(fail)?;
+    }
+    if let Some(price) = body.price_per_gb_month {
+        write_price(price).await.map_err(fail)?;
     }
     let events = Arc::new(MemEventsBackend::new());
     seed_events(&body.scenario, &events)

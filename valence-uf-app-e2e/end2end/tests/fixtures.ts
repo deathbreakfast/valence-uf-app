@@ -449,10 +449,15 @@ export type StorageScenario =
 export async function seedStorage(
   page: Page,
   scenario: StorageScenario,
-  opts?: { chronon?: boolean },
+  opts?: { chronon?: boolean; price_per_gb_month?: number },
 ) {
   const res = await page.request.post("/api/test/seed-storage", {
-    data: { scenario, chronon: opts?.chronon ?? false, reset_settings: true },
+    data: {
+      scenario,
+      chronon: opts?.chronon ?? false,
+      reset_settings: true,
+      price_per_gb_month: opts?.price_per_gb_month,
+    },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
 }
