@@ -58,7 +58,9 @@
 //! re-export `RetentionConfig`, so the host depends on `spectra-runtime` for it:
 //!
 //! ```ignore
-//! let mut retention = spectra_runtime::RetentionConfig::default();
+//! use spectra_runtime::RetentionConfig;
+//!
+//! let mut retention = RetentionConfig::default();
 //! retention.table_days.extend(
 //!     valence_backend::storage::storage_retention_table_days()
 //!         .map(|(table, days)| (table.to_string(), days)),
