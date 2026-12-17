@@ -185,7 +185,7 @@ orbital-style = { git = "https://github.com/unified-field-dev/orbital", branch =
 # TEMPORARY (ux-val-runs): deletion cancel/summary/failure/retry are on the deathbreakfast
 # fork's main until they reach unified-field-dev. Drop this section then.
 [patch."https://github.com/unified-field-dev/valence-platform"]
-valence-platform = { git = "https://github.com/deathbreakfast/valence-platform", branch = "main" }
+valence-platform = { git = "https://github.com/deathbreakfast/valence-platform", branch = "agent/ux-val-me-fu2" }
 
 # list_owner_record_ids (valence #76) is not on unified-field-dev main yet. Pinned to the fork commit before
 # #84 added Error::Conflict, which valence-platform does not match yet; drop once it lands.
