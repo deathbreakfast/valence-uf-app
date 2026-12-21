@@ -5922,7 +5922,7 @@ dependencies = [
 [[package]]
 name = "uf-valence"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "uf-valence-backend-mem",
  "uf-valence-backend-sqlite",
@@ -5933,7 +5933,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-mem"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "serde_json",
@@ -5944,7 +5944,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-sql"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "serde",
  "serde_json",
@@ -5959,7 +5959,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-sqlite"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "serde_json",
@@ -5973,7 +5973,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-codegen"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "anyhow",
  "prettyplease",
@@ -5987,7 +5987,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-core"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6006,7 +6006,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-data-use-scan"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "cargo_metadata",
  "ignore",
@@ -6019,7 +6019,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-macros"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6030,7 +6030,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-schema-dsl"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6040,7 +6040,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-telemetry"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?rev=94f91c9#94f91c94a3ad1ef5bfdab6002d85cfe2b331d442"
+source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "serde_json",
 ]
@@ -6217,7 +6217,7 @@ dependencies = [
 [[package]]
 name = "valence-platform"
 version = "0.1.0"
-source = "git+https://github.com/deathbreakfast/valence-platform?branch=main#318bea86fc588876388e2bd1819b1a51380eb5f4"
+source = "git+https://github.com/deathbreakfast/valence-platform?branch=agent%2Fux-val-me-fu2#408e23d3cbf93657c6d8ade7998352adc234fec5"
 dependencies = [
  "anyhow",
  "async-trait",
