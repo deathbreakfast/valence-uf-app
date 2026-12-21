@@ -448,7 +448,6 @@ pub use pages::storage::{
     get_storage_run_host, run_storage_now, StorageRunHost, ValenceStoragePage, ValenceStorageRoute,
     STORAGE_DAILY_JOB,
 };
-/// Host hook that lets the Storage page start the daily storage run in Chronon.
 #[cfg(feature = "ssr")]
 pub use pages::storage::{set_storage_run_hook, StorageRunFuture, StorageRunHook};
 pub use pages::{
@@ -456,6 +455,9 @@ pub use pages::{
     ValenceIterIndexPage, ValenceIterRunPage, ValenceMyDataPage, ValenceSchemaIndexPage,
     ValenceSchemaPage, ValenceTraitDetailPage, ValenceTraitIndexPage, ValenceUnscopedUsesPage,
 };
+/// Host hook that lets the Storage page start the daily storage run in Chronon.
+#[cfg(feature = "ssr")]
+pub use server::register_valence_platform_admin;
 pub use server::{
     cancel_deletion_run, cancel_iter_run, delete_entity_queue, download_my_data,
     get_dashboard_my_data_stats, get_deletion_run, get_entity_ownership_transfers,

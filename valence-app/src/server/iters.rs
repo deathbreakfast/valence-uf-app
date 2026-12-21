@@ -186,7 +186,7 @@ pub(crate) async fn start_iter_run(
 
         IterService::start(&v, &iter_name, &table, IterRunOptions::default())
             .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))
+            .map_err(|e| super::helpers::io_error(format!("{e}")))
     }
     #[cfg(not(feature = "ssr"))]
     {

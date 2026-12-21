@@ -323,6 +323,7 @@ pub async fn init_e2e_valence() {
     }
 
     prepare_env();
+    valence_app::register_valence_platform_admin();
 
     let backend: Arc<dyn DatabaseBackend> = Arc::new(InMemoryBackend::new());
     let mut router = DatabaseRouter::new();
