@@ -489,7 +489,7 @@ pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
         &system,
         ValenceIterRunStatus::Pending,
         [40, 10, 8, 1, 1],
-        "outsider",
+        crate::gate_demos::E2E_OUTSIDER_USER,
     )
     .await?;
     let completed_iter_run_id = seed_iter_run(
@@ -506,14 +506,16 @@ pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
 
     let request_root = format!("e2e_req_{tag}");
     seed_user(&request_root, true, &system).await;
-    let outsider_actor_json = serde_json::to_value(Actor::User {
-        user_id: "outsider".into(),
-    })?;
+    // The session actor for "outsider" carries the prefixed id, so the run names that.
+    let outsider = Actor::User {
+        user_id: crate::gate_demos::E2E_OUTSIDER_USER.into(),
+    };
+    let outsider_actor_json = serde_json::to_value(&outsider)?;
     let request_deletion_run_id = DeletionService::create_run(
         E2E_SCHEMA_NAME,
         &request_root,
         outsider_actor_json,
-        &e2e_outsider_valence(),
+        &system.with_actor(outsider),
     )
     .await
     .map_err(|e| anyhow::anyhow!("{e}"))?;
