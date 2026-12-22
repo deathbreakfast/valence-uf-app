@@ -62,6 +62,8 @@ mod data_use_rows;
 #[cfg(feature = "ssr")]
 mod helpers;
 #[cfg(feature = "ssr")]
+mod platform_admin;
+#[cfg(feature = "ssr")]
 mod privacy;
 #[cfg(feature = "ssr")]
 mod registry;
@@ -89,6 +91,8 @@ pub use iters::{
     list_iter_run_errors, list_iter_runs, run_iter_on_entity, IterRunDetail,
 };
 pub use my_data::{download_my_data, get_my_data, MyData, MyDataRecord, MyDataSchema};
+#[cfg(feature = "ssr")]
+pub use platform_admin::register_valence_platform_admin;
 pub use schemas::{
     get_schema, get_schema_privacy_policies, get_schema_samples, get_schemas, get_schemas_page,
     search_schema_or_id, SearchOutcome,

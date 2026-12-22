@@ -1,9 +1,8 @@
 //! Your data server functions: what Valence holds about the signed-in member.
 //!
-//! Everything here runs as the Higgs session actor. Valence has no "list my record
-//! ids" query yet, so [`scan_owned`] pages a schema's rows the member can read and keeps
-//! the ones whose ownership row names them, stopping once the owner summary's count is
-//! reached. Swap it for an `OwnershipService` listing once Valence ships one.
+//! Everything here runs as the Higgs session actor. [`scan_owned`] pages the member's
+//! active record ids newest first with `OwnershipService::list_owner_record_ids`, then
+//! loads those rows under the member's own session.
 
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -21,11 +20,8 @@ pub(crate) const MY_DATA_NEWEST: usize = 3;
 /// Caption shown when a schema declares no retention.
 pub(crate) const DEFAULT_RETENTION: &str = "Kept until you delete them or close your account";
 
-/// Most readable rows one scan reads per schema before it stops and reports the
+/// Most record ids one scan lists per schema before it stops and reports the
 /// result as cut short.
-///
-/// The owner summary also counts records the member can't read, so a scan that
-/// never reaches that count would otherwise walk the whole table.
 pub(crate) const MAX_SCAN_ROWS: usize = 5_000;
 
 /// Fields tried, in order, for a record's display label before falling back to its id.
@@ -144,36 +140,11 @@ pub(crate) fn record_created_at(row: &serde_json::Value) -> Option<String> {
     })
 }
 
-/// `true` when an ownership row names `user_id` as its user owner.
-///
-/// Ownership rows may store the id bare or as `user:<id>`, so both sides drop the
-/// prefix before comparing.
-pub(crate) fn ownership_names_user(ownership: &serde_json::Value, user_id: &str) -> bool {
-    let bare = |s: &str| s.strip_prefix("user:").unwrap_or(s).to_string();
-    let is_user = ownership
-        .get("owner_type")
-        .and_then(|v| v.as_str())
-        .is_some_and(|t| t == "user");
-    let owner = ownership.get("owner_id").and_then(|v| v.as_str());
-    let live = ownership
-        .get("status")
-        .and_then(|v| v.as_str())
-        .is_none_or(|s| s == "active" || s == "pending_deletion");
-    is_user && live && owner.is_some_and(|o| bare(o) == bare(user_id))
-}
-
-/// Field to sort a schema's rows newest first: a created-time field when the schema
-/// has one, else `id`.
-#[cfg(feature = "ssr")]
-fn newest_first_field(schema_name: &str) -> String {
-    super::registry::get_schema_metadata_by_name(schema_name)
-        .and_then(|s| {
-            s.fields
-                .iter()
-                .find(|f| CREATED_FIELDS.contains(&f.name.as_str()))
-                .map(|f| f.name.clone())
-        })
-        .unwrap_or_else(|| "id".to_string())
+/// Record id without its `<table>:` prefix, the form `RecordId::new` takes.
+pub(crate) fn bare_record_id<'a>(table: &str, id: &'a str) -> &'a str {
+    id.strip_prefix(table)
+        .and_then(|rest| rest.strip_prefix(':'))
+        .unwrap_or(id)
 }
 
 /// Owned rows a scan found, and whether it stopped at [`MAX_SCAN_ROWS`] first.
@@ -183,14 +154,13 @@ struct ScanResult {
     cut_short: bool,
 }
 
-/// Pages `table` newest first under the session `v` and keeps rows whose ownership
-/// row names `user_id`, stopping after `want` matches, when the table ends, or after
-/// [`MAX_SCAN_ROWS`] readable rows.
+/// Pages the member's active record ids newest first with
+/// [`OwnershipService::list_owner_record_ids`], loads each page under the session `v`,
+/// and stops after `want` rows, when the ids run out, or after [`MAX_SCAN_ROWS`] ids.
 ///
-/// Each row costs one ownership lookup until Valence ships an owner listing query.
-///
-/// Rows the member can't read never come back from the query, so this can't reveal
-/// anything their session couldn't already open.
+/// `user_id` must be the session actor's own id: the listing is privileged and applies
+/// no read policy. The row load runs as the member, so an id whose row they can't read
+/// is skipped and nothing is revealed that their session couldn't already open.
 #[cfg(feature = "ssr")]
 async fn scan_owned(
     v: &valence::Valence,
@@ -199,7 +169,7 @@ async fn scan_owned(
     want: usize,
     purpose: valence::data_use::DataUsePurpose,
 ) -> Result<ScanResult, ServerFnError> {
-    use valence::query::{QueryCore, SortDirection};
+    use valence::query::QueryCore;
 
     const PAGE: u32 = 100;
     let mut out = Vec::new();
@@ -209,39 +179,55 @@ async fn scan_owned(
             cut_short: false,
         });
     }
-    let mut scanned = 0usize;
-    let order_field = newest_first_field(table);
-    let mut resume: Option<u32> = None;
+    let mut listed = 0usize;
     loop {
-        let mut query = QueryCore::new(table.to_string())
-            .order_by(order_field.clone(), SortDirection::Desc)
-            .limit(PAGE);
-        if let Some(position) = resume {
-            query = query.resume_at(position);
+        let remaining = MAX_SCAN_ROWS - listed;
+        if remaining == 0 {
+            return Ok(ScanResult {
+                rows: out,
+                cut_short: true,
+            });
         }
-        let (rows, stats) = query
-            .execute_with_stats::<serde_json::Value>(v, purpose)
+        let limit = PAGE.min(u32::try_from(remaining).unwrap_or(PAGE));
+        let offset = u32::try_from(listed).unwrap_or(u32::MAX);
+        let ids = OwnershipService::list_owner_record_ids(
+            user_id,
+            OwnerKind::User.as_str(),
+            table,
+            "active",
+            limit,
+            offset,
+            v,
+        )
+        .await
+        .map_err(|e| super::helpers::io_error(e.to_string()))?;
+        if ids.is_empty() {
+            break;
+        }
+        listed += ids.len();
+        let bare: Vec<String> = ids
+            .iter()
+            .map(|id| bare_record_id(table, id).to_string())
+            .collect();
+        let rows = QueryCore::new(table.to_string())
+            .where_id_in(
+                bare.iter()
+                    .map(|id| valence::RecordId::new(table, id.as_str()))
+                    .collect(),
+            )
+            .execute::<serde_json::Value>(v, purpose)
             .await
             .map_err(|e| super::helpers::io_error(e.to_string()))?;
-        for row in rows {
-            if scanned >= MAX_SCAN_ROWS {
-                return Ok(ScanResult {
-                    rows: out,
-                    cut_short: true,
-                });
-            }
-            scanned += 1;
-            let Some(id) = row_id(&row) else {
-                continue;
-            };
-            let rid = valence::ownership::normalize_record_id_for_ownership(&id);
-            let ownership = OwnershipService::get_ownership_json(table, &rid, v)
-                .await
-                .map_err(|e| super::helpers::io_error(e.to_string()))?;
-            if ownership
-                .as_ref()
-                .is_some_and(|o| ownership_names_user(o, user_id))
-            {
+        let mut by_id: std::collections::HashMap<String, serde_json::Value> = rows
+            .into_iter()
+            .filter_map(|row| {
+                let id = row_id(&row)?;
+                let key = bare_record_id(table, &id).to_string();
+                Some((key, row))
+            })
+            .collect();
+        for id in &bare {
+            if let Some(row) = by_id.remove(id) {
                 out.push(row);
                 if out.len() >= want {
                     return Ok(ScanResult {
@@ -251,9 +237,8 @@ async fn scan_owned(
                 }
             }
         }
-        match stats.resume {
-            Some(position) if resume != Some(position) => resume = Some(position),
-            _ => break,
+        if ids.len() < usize::try_from(limit).unwrap_or(usize::MAX) {
+            break;
         }
     }
     Ok(ScanResult {
@@ -490,21 +475,9 @@ mod tests {
     }
 
     #[test]
-    fn ownership_names_user_matches_bare_and_prefixed_ids() {
-        let row = json!({"owner_id": "user:admin", "owner_type": "user", "status": "active"});
-        assert!(ownership_names_user(&row, "admin"));
-        assert!(ownership_names_user(&row, "user:admin"));
-        assert!(!ownership_names_user(&row, "outsider"));
-    }
-
-    #[test]
-    fn ownership_names_user_rejects_deleted_and_non_user_rows() {
-        let deleted = json!({"owner_id": "admin", "owner_type": "user", "status": "deleted"});
-        assert!(!ownership_names_user(&deleted, "admin"));
-        let service = json!({"owner_id": "admin", "owner_type": "service", "status": "active"});
-        assert!(!ownership_names_user(&service, "admin"));
-        let pending =
-            json!({"owner_id": "admin", "owner_type": "user", "status": "pending_deletion"});
-        assert!(ownership_names_user(&pending, "admin"));
+    fn bare_record_id_drops_only_the_table_prefix() {
+        assert_eq!(bare_record_id("todo", "todo:a1"), "a1");
+        assert_eq!(bare_record_id("todo", "a1"), "a1");
+        assert_eq!(bare_record_id("todo", "todos:a1"), "todos:a1");
     }
 }

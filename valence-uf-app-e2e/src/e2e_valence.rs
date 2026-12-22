@@ -323,6 +323,7 @@ pub async fn init_e2e_valence() {
     }
 
     prepare_env();
+    valence_app::register_valence_platform_admin();
 
     let backend: Arc<dyn DatabaseBackend> = Arc::new(InMemoryBackend::new());
     let mut router = DatabaseRouter::new();
@@ -440,6 +441,7 @@ async fn seed_iter_run(
     system: &Valence,
     status: ValenceIterRunStatus,
     counts: [i64; 5],
+    initiated_by: &str,
 ) -> anyhow::Result<String> {
     let run_id = uuid::Uuid::new_v4().to_string();
     let [total, scanned, processed, skipped, failed] = counts;
@@ -457,7 +459,7 @@ async fn seed_iter_run(
         None,
         Utc::now(),
         serde_json::to_string(&Actor::User {
-            user_id: "admin".into(),
+            user_id: initiated_by.into(),
         })
         .unwrap_or_else(|_| "\"unknown\"".into()),
         None,
@@ -480,10 +482,23 @@ pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
     let admin = e2e_admin_valence();
     let tag = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
 
-    let pending_iter_run_id =
-        seed_iter_run(&system, ValenceIterRunStatus::Pending, [40, 10, 8, 1, 1]).await?;
-    let completed_iter_run_id =
-        seed_iter_run(&system, ValenceIterRunStatus::Completed, [40, 40, 36, 4, 0]).await?;
+    // The pending run and the request run below belong to the plain member "outsider": runs
+    // are visible to their requester and to platform admins, and the specs that check what a
+    // non-admin sees need a run that member can open.
+    let pending_iter_run_id = seed_iter_run(
+        &system,
+        ValenceIterRunStatus::Pending,
+        [40, 10, 8, 1, 1],
+        crate::gate_demos::E2E_OUTSIDER_USER,
+    )
+    .await?;
+    let completed_iter_run_id = seed_iter_run(
+        &system,
+        ValenceIterRunStatus::Completed,
+        [40, 40, 36, 4, 0],
+        "admin",
+    )
+    .await?;
 
     let actor_json = serde_json::to_value(Actor::User {
         user_id: "admin".into(),
@@ -491,10 +506,19 @@ pub async fn fresh_run_fixtures() -> anyhow::Result<RunFixtureIds> {
 
     let request_root = format!("e2e_req_{tag}");
     seed_user(&request_root, true, &system).await;
-    let request_deletion_run_id =
-        DeletionService::create_run(E2E_SCHEMA_NAME, &request_root, actor_json.clone(), &admin)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    // The session actor for "outsider" carries the prefixed id, so the run names that.
+    let outsider = Actor::User {
+        user_id: crate::gate_demos::E2E_OUTSIDER_USER.into(),
+    };
+    let outsider_actor_json = serde_json::to_value(&outsider)?;
+    let request_deletion_run_id = DeletionService::create_run(
+        E2E_SCHEMA_NAME,
+        &request_root,
+        outsider_actor_json,
+        &system.with_actor(outsider),
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
     DeletionService::merge_run(
         &request_deletion_run_id,
         serde_json::json!({
