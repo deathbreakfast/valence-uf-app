@@ -23,7 +23,7 @@ valence_schema! {
         fields: [
             id: { r#type: FieldType::String, primary_key: true, required: true },
             user: { r#type: FieldType::String, required: true },
-            title: { r#type: FieldType::String, required: false },
+            title: { r#type: FieldType::String, required: false, personal: true },
         ],
     }
 }

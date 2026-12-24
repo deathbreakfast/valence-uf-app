@@ -203,6 +203,13 @@ pub struct TraitDetail {
     pub policies: Option<SchemaPrivacyCardData>,
 }
 
+/// One field a schema marks `personal: true`, for the Data uses page.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PersonalFieldRow {
+    pub name: String,
+    pub field_type: String,
+}
+
 /// One declared data-use row for schema / trait / Unscoped UI surfaces.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DataUseRow {

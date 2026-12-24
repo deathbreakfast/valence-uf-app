@@ -12,7 +12,7 @@ use valence_backend::{validate_schema_name, validate_trait_name};
 
 #[cfg(feature = "ssr")]
 use super::data_use_rows::{installed_entries, schema_rows, trait_rows, unscoped_rows};
-use super::types::DataUseRow;
+use super::types::{DataUseRow, PersonalFieldRow};
 
 /// Error code prefix returned by the data-use server functions when the host never
 /// installed a [`DataUseCatalog`](valence::data_use::DataUseCatalog) at boot.
@@ -71,6 +71,41 @@ pub async fn get_schema_data_uses(schema_name: String) -> Result<Vec<DataUseRow>
         let _ = schema_name;
         unreachable!("Server functions require SSR feature")
     }
+}
+
+/// Fields the schema marks `personal: true`, in declaration order.
+#[uf_product_macros::server]
+pub async fn get_schema_personal_fields(
+    schema_name: String,
+) -> Result<Vec<PersonalFieldRow>, ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        super::helpers::require_authenticated_session().await?;
+        let key = super::registry::resolve_table_for_schema(&schema_name)?;
+        let schema = SchemaRegistry::global()
+            .get_full_schema(key.as_str())
+            .ok_or_else(|| {
+                super::helpers::not_found_error(format!("Schema not found: {schema_name}"))
+            })?;
+        Ok(personal_field_rows(schema.personal_fields()))
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        let _ = schema_name;
+        unreachable!("Server functions require SSR feature")
+    }
+}
+
+#[cfg(feature = "ssr")]
+fn personal_field_rows<'a>(
+    fields: impl Iterator<Item = &'a valence::SchemaField>,
+) -> Vec<PersonalFieldRow> {
+    fields
+        .map(|f| PersonalFieldRow {
+            name: f.name.clone(),
+            field_type: f.field_type.clone(),
+        })
+        .collect()
 }
 
 /// Declared uses for a trait (Trait(T) only — no schema-only rows).
@@ -152,4 +187,32 @@ fn hop_field_matches(hop_field: &str, from_field: &str) -> bool {
     }
     let singular = from_field.strip_suffix('s').unwrap_or(from_field);
     hop_field == singular
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod personal_field_tests {
+    use super::*;
+    use valence::SchemaField;
+
+    #[test]
+    fn rows_carry_name_and_type_in_order() {
+        let fields = [
+            SchemaField::new("email", "String"),
+            SchemaField::new("phone", "String"),
+        ];
+        let rows = personal_field_rows(fields.iter());
+        assert_eq!(
+            rows,
+            vec![
+                PersonalFieldRow {
+                    name: "email".into(),
+                    field_type: "String".into()
+                },
+                PersonalFieldRow {
+                    name: "phone".into(),
+                    field_type: "String".into()
+                },
+            ]
+        );
+    }
 }

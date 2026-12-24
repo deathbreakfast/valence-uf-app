@@ -124,6 +124,28 @@ test.describe("pw-valence-data-uses", () => {
     await expect(source).toHaveAttribute("href", /\/blob\/main\//);
   });
 
+  test("schema page lists personal fields only when declared", async ({ page }) => {
+    await seedAuth(page, "admin");
+    // `src/my_data_schemas.rs`: `e2e_note.title` is `personal: true`, `user` is not.
+    await openSchemaDataUses(page, "e2e_note");
+
+    const personal = page.getByTestId("valence-schema-personal-fields");
+    await expect(personal).toBeVisible({ timeout: 60_000 });
+    await expect(personal.getByText("Personal fields")).toBeVisible();
+    const names = personal.getByTestId("valence-schema-personal-field");
+    await expect(names).toHaveText(["title"]);
+
+    // Switching the op tab must not reload or hide the section.
+    await page
+      .getByTestId("valence-schema-data-uses")
+      .getByRole("tab", { name: /^Updates \(/ })
+      .click();
+    await expect(personal).toBeVisible();
+
+    await openSchemaDataUses(page, EMPTY_SCHEMA);
+    await expect(page.getByTestId("valence-schema-personal-fields")).toHaveCount(0);
+  });
+
   test("TM-UI-S-3 schema trait fan-out via-trait badge", async ({ page }) => {
     await seedAuth(page, "admin");
     await openSchemaDataUses(page, IMPLEMENTOR_SCHEMAS[0]);
