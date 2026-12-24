@@ -74,7 +74,7 @@ mod storage_settings;
 
 pub use dashboard::{get_dashboard_my_data_stats, DashboardMyDataStats};
 pub use data_uses::{
-    get_schema_data_uses, get_trait_data_uses, get_unscoped_data_uses,
+    get_schema_data_uses, get_schema_personal_fields, get_trait_data_uses, get_unscoped_data_uses,
     DATA_USE_CATALOG_NOT_INSTALLED,
 };
 pub use deletions::{
@@ -101,8 +101,8 @@ pub use session::viewer_is_valence_admin;
 pub use storage::{get_my_storage, get_site_storage, get_storage_settings, save_storage_settings};
 pub use traits::{get_trait, get_traits, get_traits_page};
 pub use types::{
-    DataUseRow, EntityView, ForeignKeyRef, Schema, SchemaEdge, SchemaField, SchemaMeta,
-    SchemaPrivacy, TraitDetail, TraitFieldInfo,
+    DataUseRow, EntityView, ForeignKeyRef, PersonalFieldRow, Schema, SchemaEdge, SchemaField,
+    SchemaMeta, SchemaPrivacy, TraitDetail, TraitFieldInfo,
 };
 pub use valence_backend::storage::{
     CopiesSource, HistoryPoint, HistoryState, MeasureHow, MyStorageView, OwnerTotal, PriceState,
