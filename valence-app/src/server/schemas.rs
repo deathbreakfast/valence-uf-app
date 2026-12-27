@@ -122,10 +122,6 @@ pub async fn get_schema_privacy_policies(
     }
 }
 
-/// Get entity privacy evaluation for the **request actor only**.
-///
-/// Record load and evaluation both use viewer Valence; clients cannot supply a
-
 /// Most ids the Newest records card shows. Each id costs one ownership read for its
 /// created time, so the server caps what a client may ask for.
 pub(crate) const MAX_SAMPLES: u32 = 50;
@@ -136,6 +132,9 @@ pub(crate) fn clamp_sample_limit(limit: u32) -> u32 {
     limit.min(MAX_SAMPLES + 1)
 }
 
+/// The newest ids in a schema with their created times, read under the viewer's session.
+///
+/// `limit` is capped with [`clamp_sample_limit`].
 #[uf_product_macros::server]
 pub async fn get_schema_samples(
     schema_name: String,
