@@ -126,6 +126,16 @@ pub async fn get_schema_privacy_policies(
 ///
 /// Record load and evaluation both use viewer Valence; clients cannot supply a
 
+/// Most ids the Newest records card shows. Each id costs one ownership read for its
+/// created time, so the server caps what a client may ask for.
+pub(crate) const MAX_SAMPLES: u32 = 50;
+
+/// A requested sample count capped at [`MAX_SAMPLES`] plus the one extra id the card
+/// fetches to know whether to offer Show 5 more.
+pub(crate) fn clamp_sample_limit(limit: u32) -> u32 {
+    limit.min(MAX_SAMPLES + 1)
+}
+
 #[uf_product_macros::server]
 pub async fn get_schema_samples(
     schema_name: String,
@@ -136,6 +146,7 @@ pub async fn get_schema_samples(
         use valence::query::QueryCore;
 
         super::helpers::require_authenticated_session().await?;
+        let limit = clamp_sample_limit(limit);
         let registry = SchemaRegistry::global();
         let Some(key) = resolve_schema_table_name(&schema_name) else {
             return Ok(Vec::new());
@@ -338,3 +349,19 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
 }
 
 // --- Valence Iter (Milestone 12) -------------------------------------------------
+
+#[cfg(test)]
+mod sample_limit_tests {
+    use super::{clamp_sample_limit, MAX_SAMPLES};
+
+    #[test]
+    fn small_limits_pass_through() {
+        assert_eq!(clamp_sample_limit(6), 6);
+        assert_eq!(clamp_sample_limit(MAX_SAMPLES + 1), MAX_SAMPLES + 1);
+    }
+
+    #[test]
+    fn huge_limits_are_capped_sad() {
+        assert_eq!(clamp_sample_limit(u32::MAX), MAX_SAMPLES + 1);
+    }
+}

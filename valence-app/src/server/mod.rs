@@ -131,6 +131,7 @@ pub(crate) use iters::{
 };
 pub(crate) use my_data::DownloadMyData;
 pub(crate) use schemas::SearchSchemaOrId;
+pub(crate) use schemas::MAX_SAMPLES;
 pub(crate) use session::{provide_viewer_admin, short_id, use_viewer_admin};
 pub(crate) use types::{
     DeletionRequest, EntityPrivacyEvalCardData, EntityRecord, InverseConnectionData,

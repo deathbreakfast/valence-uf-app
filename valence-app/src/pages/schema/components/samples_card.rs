@@ -4,7 +4,7 @@ use orbital::primitives::*;
 use uf_product::primitives::Timestamp;
 
 use crate::components::ValenceHelpCardHeader;
-use crate::server::get_schema_samples;
+use crate::server::{get_schema_samples, MAX_SAMPLES};
 
 /// How many ids the card shows first, and how many each Show 5 more adds.
 const STEP: u32 = 5;
@@ -40,7 +40,7 @@ pub fn SamplesCard(schema_name: String) -> impl IntoView {
                                 .into_any(),
                                 Ok(mut samples) => {
                                     let shown = limit.get_untracked() as usize;
-                                    let more = samples.len() > shown;
+                                    let more = samples.len() > shown && shown < MAX_SAMPLES as usize;
                                     samples.truncate(shown);
                                     let rows = samples
                                         .into_iter()

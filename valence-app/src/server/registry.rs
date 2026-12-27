@@ -201,7 +201,7 @@ pub(crate) async fn load_owner_contact(
         "user",
         user_id,
         viewer_v,
-        valence::use_!(r#"In the **Valence ops console**, on an **entity detail** page, we **load the owning user** so the ownership panel can show name, email, and handle under the viewer's privacy rules. Authenticated operators see that contact info on the page."#),
+        valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **load the owner's user record** so the owner card can show their name, handle and email. Each shows only when the viewer may read it."#),
     )
     .await
     {
@@ -222,7 +222,7 @@ pub(crate) async fn load_owner_contact(
             .limit(1)
             .execute(
                 viewer_v,
-                valence::use_!(r#"In the **Valence ops console**, on a record's page, we **find the owner's profile** so the owner card can show the person's display name and handle instead of a raw id. Only the profile's id is read here; its fields load next under their own policies."#),
+                valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **find the owner's profile** so the owner card can show the person's display name and handle instead of a raw id. Only the profile's id is read here; its fields load next under their own policies."#),
             )
             .await
             .unwrap_or_default();
@@ -237,7 +237,7 @@ pub(crate) async fn load_owner_contact(
                     "user_profile",
                     &id,
                     viewer_v,
-                    valence::use_!(r#"In the **Valence ops console**, on a record's page, we **load the owner's profile** so the owner card shows their display name, chat handle and contact email. Each field shows only when its own read policy lets the viewer see it."#),
+                    valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **load the owner's profile** so the owner card shows their display name, chat handle and contact email. Each field shows only when its own read policy lets the viewer see it."#),
                 )
                 .await
                 {
