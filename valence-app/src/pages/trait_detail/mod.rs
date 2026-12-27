@@ -2,7 +2,7 @@ mod components;
 
 use leptos::prelude::*;
 use leptos_router::hooks::use_params_map;
-use orbital::components::{Body1, ContentContainer};
+use orbital::components::{ContentContainer, EmptyState};
 use orbital::primitives::*;
 use turf::inline_style_sheet_values;
 
@@ -45,7 +45,12 @@ pub fn ValenceTraitDetailPage() -> impl IntoView {
     view! {
         <style>{style_sheet}</style>
         <ContentContainer data_testid="valence-trait-detail-page">
-            <Suspense fallback=move || view! { <Body1>"Loading trait..."</Body1> }>
+            <Suspense fallback=move || view! {
+                <Flex vertical=true gap=FlexGap::Large>
+                    <TraitTopBar trait_name=trait_name.get_untracked() />
+                    <Skeleton><SkeletonItem width="100%" height="240px" /></Skeleton>
+                </Flex>
+            }>
                 {move || match trait_res.get() {
                     Some(Ok(Some(detail))) => {
                         let detail = detail.clone();
@@ -53,6 +58,7 @@ pub fn ValenceTraitDetailPage() -> impl IntoView {
                         let conn_count = detail.connections.len();
                         let impl_count = detail.implementors.len();
                         view! {
+                            <Flex vertical=true gap=FlexGap::Large>
                             <TraitTopBar trait_name=detail.name.clone() />
 
                             <Grid config=GridConfig::with_gaps(2, 24, 0) class=class_names.grid_two>
@@ -64,6 +70,7 @@ pub fn ValenceTraitDetailPage() -> impl IntoView {
                                         connection_count=conn_count
                                         implementor_count=impl_count
                                     />
+                                    <TraitPoliciesCard policies=detail.policies.clone() />
                                     <TraitDataUsesCard trait_name=detail.name.clone() />
                                     <TraitFieldsTable
                                         trait_name=detail.name.clone()
@@ -80,19 +87,24 @@ pub fn ValenceTraitDetailPage() -> impl IntoView {
                                     <UsedByCard implementors=detail.implementors.clone() />
                                 </div></GridItem>
                             </Grid>
+                            </Flex>
                         }.into_any()
                     }
                     Some(Ok(None)) => view! {
-                        <MessageBar intent=MessageBarIntent::Warning>
-                            "Trait not found"
-                        </MessageBar>
+                        <div data-testid="valence-trait-missing">
+                            <EmptyState
+                                message="No trait with this name"
+                                description="Check the name, or pick one from the Traits list."
+                                icon=icondata::AiSearchOutlined
+                            />
+                        </div>
                     }.into_any(),
                     Some(Err(err)) => view! {
                         <MessageBar intent=MessageBarIntent::Error>
                             {format!("Failed to load trait: {}", err.to_string())}
                         </MessageBar>
                     }.into_any(),
-                    None => view! { <Body1>"Loading..."</Body1> }.into_any(),
+                    None => view! { <Skeleton><SkeletonItem width="100%" height="240px" /></Skeleton> }.into_any(),
                 }}
             </Suspense>
         </ContentContainer>

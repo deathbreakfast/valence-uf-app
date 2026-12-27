@@ -11,7 +11,7 @@ pub mod top_bar;
 
 pub use connections_card::EntityConnectionsCard;
 pub use deletions_card::EntityDeletionsCard;
-pub use fields_card::EntityFieldsCard;
+pub use fields_card::{EntityFieldsCard, EntityFieldsCardSkeleton};
 pub use iters_card::EntityItersCard;
 pub use owner_card::EntityOwnerCard;
 pub use privacy_eval_card::EntityPrivacyEvalCard;

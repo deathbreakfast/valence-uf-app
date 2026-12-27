@@ -13,6 +13,8 @@ mod iter_lab_schema;
 #[cfg(feature = "ssr")]
 mod my_data_schemas;
 #[cfg(feature = "ssr")]
+mod record_page_schemas;
+#[cfg(feature = "ssr")]
 pub mod seed;
 #[cfg(feature = "ssr")]
 pub mod storage_fixtures;

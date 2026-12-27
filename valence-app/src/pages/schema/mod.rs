@@ -2,7 +2,7 @@ pub(crate) mod components;
 
 use leptos::prelude::*;
 use leptos_router::hooks::use_params_map;
-use orbital::components::{Body1, ContentContainer, Stack, StackConfig};
+use orbital::components::{ContentContainer, EmptyState, Stack, StackConfig};
 use orbital::primitives::*;
 use turf::inline_style_sheet_values;
 
@@ -80,7 +80,12 @@ pub fn ValenceSchemaPage() -> impl IntoView {
     view! {
         <style>{style_sheet}</style>
         <ContentContainer data_testid="valence-schema-detail-page">
-            <Suspense fallback=move || view! { <Body1>"Loading schema..."</Body1> }>
+            <Suspense fallback=move || view! {
+                <Flex vertical=true gap=FlexGap::Large>
+                    <SchemaTopBar schema_name=schema_name.get_untracked() />
+                    <Skeleton><SkeletonItem width="100%" height="240px" /></Skeleton>
+                </Flex>
+            }>
                 {move || match schema_res.get() {
                     Some(Ok(Some(schema))) => {
                         let schema = schema.clone();
@@ -98,6 +103,13 @@ pub fn ValenceSchemaPage() -> impl IntoView {
                         view! {
                             <Stack config=page_stack>
                                 <SchemaTopBar schema_name=schema_name.clone() />
+                                <div data-testid="valence-schema-who-can-see">
+                                    <MessageBar intent=MessageBarIntent::Info>
+                                        <MessageBarBody>
+                                            "Everyone signed in can open schema pages. Record ids show; stored values show only on records your read policy allows."
+                                        </MessageBarBody>
+                                    </MessageBar>
+                                </div>
 
                                 <Grid
                                     config=GridConfig::with_gaps(2, 24, 24)
@@ -136,7 +148,7 @@ pub fn ValenceSchemaPage() -> impl IntoView {
                                                     </MessageBar>
                                                 }.into_any(),
                                                 None => view! {
-                                                    <Body1>"Loading privacy policies..."</Body1>
+                                                    <Skeleton><SkeletonItem width="100%" height="120px" /></Skeleton>
                                                 }.into_any(),
                                             }}
                                             <FieldsTable schema_name=main_schema_name.clone() fields=fields />
@@ -156,16 +168,20 @@ pub fn ValenceSchemaPage() -> impl IntoView {
                         }.into_any()
                     }
                     Some(Ok(None)) => view! {
-                        <MessageBar intent=MessageBarIntent::Warning>
-                            "Schema not found"
-                        </MessageBar>
+                        <div data-testid="valence-schema-missing">
+                            <EmptyState
+                                message="No schema with this name"
+                                description="Check the name, or pick one from the Schemas list."
+                                icon=icondata::AiSearchOutlined
+                            />
+                        </div>
                     }.into_any(),
                     Some(Err(err)) => view! {
                         <MessageBar intent=MessageBarIntent::Error>
                             {format!("Failed to load schema: {}", err.to_string())}
                         </MessageBar>
                     }.into_any(),
-                    None => view! { <Body1>"Loading..."</Body1> }.into_any(),
+                    None => view! { <Skeleton><SkeletonItem width="100%" height="240px" /></Skeleton> }.into_any(),
                 }}
             </Suspense>
         </ContentContainer>

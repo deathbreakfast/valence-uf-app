@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceTraitDetailIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-trait-detail-intro",
-        "You are looking at one trait — a reusable field bundle. The top bar shows its name and links back to the catalog.",
+        "The crumbs lead back to the Traits list.",
         None,
         &[],
     )
@@ -37,7 +37,26 @@ pub fn ValenceTraitDetailIntroHelp() -> impl IntoView {
 pub fn ValenceTraitOverviewHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-trait-overview",
-        "Overview summarizes what this trait adds: description, field count, and how schemas pull it in.",
+        "Overview counts the fields, connections and schemas this trait has.",
+        None,
+        &[],
+    )
+}
+
+/// Policies it adds card.
+#[help_spotlight_step(
+    route = "/valence/traits/:trait_name",
+    feature_highlight = "valence-trait-policies",
+    title = "Policies it adds",
+    spotlight = "valence-trait-policies",
+    position = "top",
+    order = 22
+)]
+#[component]
+pub fn ValenceTraitPoliciesHelp() -> impl IntoView {
+    help_stack(
+        "help-step-valence-trait-policies",
+        "Every schema with this trait gets these rules. What it allows says who each one lets through.",
         None,
         &[],
     )
@@ -75,7 +94,7 @@ pub fn ValenceTraitDataUsesHelp() -> impl IntoView {
 pub fn ValenceTraitFieldsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-trait-fields",
-        "The fields table lists every column this trait contributes — types and optional flags match what you will see on implementing schemas.",
+        "Each field this trait adds to the schemas that carry it.",
         None,
         &[],
     )
@@ -94,7 +113,7 @@ pub fn ValenceTraitFieldsHelp() -> impl IntoView {
 pub fn ValenceTraitConnectionsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-trait-connections",
-        "Connections show foreign keys defined on this trait — links trait fields may create to other schemas.",
+        "Links this trait's fields make to other schemas.",
         None,
         &[],
     )

@@ -101,8 +101,9 @@ pub use session::viewer_is_valence_admin;
 pub use storage::{get_my_storage, get_site_storage, get_storage_settings, save_storage_settings};
 pub use traits::{get_trait, get_traits, get_traits_page};
 pub use types::{
-    DataUseRow, EntityView, ForeignKeyRef, PersonalFieldRow, Schema, SchemaEdge, SchemaField,
-    SchemaMeta, SchemaPrivacy, TraitDetail, TraitFieldInfo,
+    DataUseReach, DataUseRow, EntityView, EntityViewResult, ForeignKeyRef, HiddenRecord,
+    OwnerSummary, PersonalFieldRow, Schema, SchemaEdge, SchemaField, SchemaMeta, SchemaPrivacy,
+    TraitDetail, TraitFieldInfo,
 };
 pub use valence_backend::storage::{
     CopiesSource, HistoryPoint, HistoryState, MeasureHow, MyStorageView, OwnerTotal, PriceState,
@@ -130,6 +131,7 @@ pub(crate) use iters::{
 };
 pub(crate) use my_data::DownloadMyData;
 pub(crate) use schemas::SearchSchemaOrId;
+pub(crate) use schemas::MAX_SAMPLES;
 pub(crate) use session::{provide_viewer_admin, short_id, use_viewer_admin};
 pub(crate) use types::{
     DeletionRequest, EntityPrivacyEvalCardData, EntityRecord, InverseConnectionData,
@@ -166,7 +168,7 @@ mod ownership_row_parse_tests {
     }
 
     #[test]
-    fn transfer_row_non_string_timestamp_stringifies() {
+    fn transfer_row_numeric_timestamp_becomes_rfc3339() {
         let t = transfer_row_from_value(serde_json::json!({
             "id": "t2",
             "from_owner_id": "a",
@@ -177,7 +179,7 @@ mod ownership_row_parse_tests {
             "transferred_by": "sys",
         }))
         .unwrap();
-        assert_eq!(t.transferred_at, "42");
+        assert_eq!(t.transferred_at, "1970-01-01T00:00:42Z");
     }
 
     #[test]

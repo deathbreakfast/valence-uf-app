@@ -122,10 +122,19 @@ pub async fn get_schema_privacy_policies(
     }
 }
 
-/// Get entity privacy evaluation for the **request actor only**.
-///
-/// Record load and evaluation both use viewer Valence; clients cannot supply a
+/// Most ids the Newest records card shows. Each id costs one ownership read for its
+/// created time, so the server caps what a client may ask for.
+pub(crate) const MAX_SAMPLES: u32 = 50;
 
+/// A requested sample count capped at [`MAX_SAMPLES`] plus the one extra id the card
+/// fetches to know whether to offer Show 5 more.
+pub(crate) fn clamp_sample_limit(limit: u32) -> u32 {
+    limit.min(MAX_SAMPLES + 1)
+}
+
+/// The newest ids in a schema with their created times, read under the viewer's session.
+///
+/// `limit` is capped with [`clamp_sample_limit`].
 #[uf_product_macros::server]
 pub async fn get_schema_samples(
     schema_name: String,
@@ -136,6 +145,7 @@ pub async fn get_schema_samples(
         use valence::query::QueryCore;
 
         super::helpers::require_authenticated_session().await?;
+        let limit = clamp_sample_limit(limit);
         let registry = SchemaRegistry::global();
         let Some(key) = resolve_schema_table_name(&schema_name) else {
             return Ok(Vec::new());
@@ -160,7 +170,7 @@ pub async fn get_schema_samples(
                     super::helpers::io_error(format!("Failed to query counter samples: {e}"))
                 })?
                 .into_iter()
-                .map(|r| SampleRecord { id: r.id })
+                .map(|r| SampleRecord { id: r.id, created_at: None })
                 .collect();
             if samples.is_empty()
                 && QueryCore::get_entity(
@@ -175,6 +185,7 @@ pub async fn get_schema_samples(
             {
                 samples.push(SampleRecord {
                     id: "singleton".into(),
+                    created_at: None,
                 });
             }
             return Ok(samples);
@@ -189,10 +200,14 @@ pub async fn get_schema_samples(
             .await
             .map_err(|e| super::helpers::io_error(format!("Failed to query samples: {e}")))?;
 
-        let samples: Vec<SampleRecord> = ids
-            .into_iter()
-            .map(|id_record| SampleRecord { id: id_record.id })
-            .collect();
+        let mut samples = Vec::with_capacity(ids.len());
+        for id_record in ids {
+            let created_at = sample_created_at(table_name, &id_record.id, &v).await;
+            samples.push(SampleRecord {
+                id: id_record.id,
+                created_at,
+            });
+        }
 
         Ok(samples)
     }
@@ -201,6 +216,24 @@ pub async fn get_schema_samples(
     {
         Ok(Vec::new())
     }
+}
+
+/// Created time for a sample id: the ownership row's `created_at` when the viewer can read
+/// it, else the time in a ULID-style id. Only the id and that time show.
+#[cfg(feature = "ssr")]
+async fn sample_created_at(table: &str, id: &str, viewer: &valence::Valence) -> Option<String> {
+    use valence::ownership::OwnershipService;
+
+    let rid = valence::ownership::normalize_record_id_for_ownership(id);
+    OwnershipService::get_ownership_json(table, &rid, viewer)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|own| {
+            own.get("created_at")
+                .and_then(valence_backend::rfc3339_from_json)
+        })
+        .or_else(|| valence_backend::created_at_from_id(id, chrono::Utc::now()))
 }
 
 /// Where a dashboard search lands.
@@ -258,7 +291,7 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
                 table_key,
                 entity_id,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** with a schema:id, we **load that entity** to confirm it exists before redirecting to its detail page. Authenticated operators use this to jump to the record."#),
+                valence::use_!(r#"**Look up an id from search.** In the **Valence ops console**, when an operator **searches** with a schema:id, we **load that entity** to confirm it exists before redirecting to its detail page. Authenticated operators use this to jump to the record."#),
             )
             .await
             {
@@ -268,7 +301,7 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
                 table_key,
                 entity_id,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** with a schema:id they can't read, we **check that the id exists** so the console opens the record's hidden state instead of saying nothing matched. Authenticated operators see only that the record exists."#),
+                valence::use_!(r#"**Look up an id from search.** In the **Valence ops console**, when an operator **searches** with a schema:id they can't read, we **check that the id exists** so the console opens the record's hidden state instead of saying nothing matched. Authenticated operators see only that the record exists."#),
             )
             .await
             {
@@ -284,7 +317,7 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
                 schema_name,
                 query,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** by id alone, we **look up that id across schemas** to find a matching entity and redirect to its detail page. Authenticated operators use this to jump to the record."#),
+                valence::use_!(r#"**Look up an id from search.** In the **Valence ops console**, when an operator **searches** by id alone, we **look up that id across schemas** to find a matching entity and redirect to its detail page. Authenticated operators use this to jump to the record."#),
             )
             .await
             {
@@ -299,7 +332,7 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
                 schema_name,
                 query,
                 &v,
-                valence::use_!(r#"In the **Valence ops console**, when an operator **searches** by an id they can't read, we **check which schema holds that id** so the console opens the record's hidden state instead of saying nothing matched. Authenticated operators see only that the record exists."#),
+                valence::use_!(r#"**Look up an id from search.** In the **Valence ops console**, when an operator **searches** by an id they can't read, we **check which schema holds that id** so the console opens the record's hidden state instead of saying nothing matched. Authenticated operators see only that the record exists."#),
             )
             .await
             {
@@ -315,3 +348,19 @@ pub async fn search_schema_or_id(query: String) -> Result<SearchOutcome, ServerF
 }
 
 // --- Valence Iter (Milestone 12) -------------------------------------------------
+
+#[cfg(test)]
+mod sample_limit_tests {
+    use super::{clamp_sample_limit, MAX_SAMPLES};
+
+    #[test]
+    fn small_limits_pass_through() {
+        assert_eq!(clamp_sample_limit(6), 6);
+        assert_eq!(clamp_sample_limit(MAX_SAMPLES + 1), MAX_SAMPLES + 1);
+    }
+
+    #[test]
+    fn huge_limits_are_capped_sad() {
+        assert_eq!(clamp_sample_limit(u32::MAX), MAX_SAMPLES + 1);
+    }
+}

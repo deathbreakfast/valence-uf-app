@@ -6,7 +6,7 @@ use crate::server::{
     get_schema_data_uses, get_schema_personal_fields, DataUseRow, PersonalFieldRow,
 };
 use orbital::components::{Body1, Caption1, Card, CardContent, Stack, StackConfig, ThemeColor};
-use orbital::primitives::{Flex, FlexAlign, FlexGap};
+use orbital::primitives::{Flex, FlexAlign, FlexGap, Skeleton, SkeletonItem};
 
 const LIST_STACK: StackConfig = StackConfig {
     gap: FlexGap::Size(8),
@@ -74,13 +74,13 @@ pub fn SchemaDataUsesCard(schema_name: String) -> impl IntoView {
     );
 
     view! {
-        <Suspense fallback=move || view! { <Body1>"Loading data uses..."</Body1> }>
+        <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="160px" /></Skeleton> }>
             {move || match uses_res.get() {
                 Some(Ok(rows)) => view! {
                     <DataUsesPanel
                         panel_id="valence-schema-data-uses"
                         title="Data uses"
-                        description="Why product code reads or changes rows in this schema."
+                        description="Every declared reason rows in this schema are read or changed, the console's own reads included."
                         rows=rows
                         show_referenced=true
                     />
@@ -88,7 +88,7 @@ pub fn SchemaDataUsesCard(schema_name: String) -> impl IntoView {
                 .into_any(),
                 Some(Err(err)) => view! { <DataUsesLoadError error=err what="data uses" /> }
                     .into_any(),
-                None => view! { <Body1>"Loading data uses..."</Body1> }.into_any(),
+                None => view! { <Skeleton><SkeletonItem width="100%" height="160px" /></Skeleton> }.into_any(),
             }}
         </Suspense>
         <Suspense fallback=|| ()>

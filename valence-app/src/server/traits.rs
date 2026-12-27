@@ -115,55 +115,17 @@ pub async fn get_trait(trait_name: String) -> Result<Option<TraitDetail>, Server
             Vec::new()
         };
 
-        let policies = def.policies.and_then(|p| {
-            p.read.map(|read| {
-                let mut rows = Vec::new();
-                for rule in read.always_block {
-                    rows.push(PolicyDisplayRow {
-                        action: "read".to_string(),
-                        bucket: "always_block".to_string(),
-                        policy: PolicyDisplay {
-                            name: rule.name.clone(),
-                            description: rule.description.clone(),
-                            trait_source: None,
-                        },
-                    });
-                }
-                for rule in read.always_allow {
-                    rows.push(PolicyDisplayRow {
-                        action: "read".to_string(),
-                        bucket: "always_allow".to_string(),
-                        policy: PolicyDisplay {
-                            name: rule.name.clone(),
-                            description: rule.description.clone(),
-                            trait_source: None,
-                        },
-                    });
-                }
-                for rule in read.block {
-                    rows.push(PolicyDisplayRow {
-                        action: "read".to_string(),
-                        bucket: "block".to_string(),
-                        policy: PolicyDisplay {
-                            name: rule.name.clone(),
-                            description: rule.description.clone(),
-                            trait_source: None,
-                        },
-                    });
-                }
-                for rule in read.allow {
-                    rows.push(PolicyDisplayRow {
-                        action: "read".to_string(),
-                        bucket: "allow".to_string(),
-                        policy: PolicyDisplay {
-                            name: rule.name.clone(),
-                            description: rule.description.clone(),
-                            trait_source: None,
-                        },
-                    });
-                }
-                SchemaPrivacyCardData { rows }
-            })
+        // Every action the trait adds a rule for (read, create, update, delete).
+        let policies = def.policies.map(|_| {
+            let mut data = SchemaPrivacyCardData { rows: Vec::new() };
+            super::privacy::union_trait_policies_into_display(
+                &mut data,
+                std::slice::from_ref(&trait_name),
+            );
+            for row in &mut data.rows {
+                row.policy.trait_source = None;
+            }
+            data
         });
 
         Ok(Some(TraitDetail {

@@ -1,35 +1,36 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
-use orbital::components::Title3;
 use orbital::primitives::*;
-use turf::inline_style_sheet_values;
 
+/// Breadcrumb for a record page: Schemas › schema › record title (or id).
+///
+/// `current` is `None` while the record loads; its crumb shows a skeleton.
 #[component]
-pub fn EntityTopBar(title: String, back_href: String, back_label: String) -> impl IntoView {
-    let (style_sheet, class_names) = inline_style_sheet_values! {
-        .TopBar {
-            gap: 12px;
-            align-items: center;
-            margin-bottom: 24px;
-        }
-
-        .Spacer {
-            flex: 1;
-        }
-    };
-
+pub fn EntityTopBar(schema_name: String, current: Option<String>) -> impl IntoView {
+    let schema_href = valence_backend::valence_schema_path(&schema_name);
     view! {
-        <style>{style_sheet}</style>
         <div id="valence-entity-top-bar" data-testid="valence-entity-top-bar">
-            <Flex class=class_names.top_bar align=FlexAlign::Center>
-                <Title3>{title}</Title3>
-                <div class=class_names.spacer />
-                <A href=back_href>
-                    <Button appearance=ButtonAppearance::Secondary>
-                        {back_label}
-                    </Button>
-                </A>
-            </Flex>
+            <Breadcrumb>
+                <BreadcrumbItem>
+                    <BreadcrumbButton href=crate::paths::SCHEMA>"Schemas"</BreadcrumbButton>
+                </BreadcrumbItem>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                    <BreadcrumbButton href=schema_href>{schema_name}</BreadcrumbButton>
+                </BreadcrumbItem>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                    {match current {
+                        Some(label) => view! {
+                            <BreadcrumbButton current=true>{label}</BreadcrumbButton>
+                        }
+                        .into_any(),
+                        None => view! {
+                            <Skeleton><SkeletonItem width="120px" height="16px" /></Skeleton>
+                        }
+                        .into_any(),
+                    }}
+                </BreadcrumbItem>
+            </Breadcrumb>
         </div>
     }
 }

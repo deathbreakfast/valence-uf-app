@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceEntityIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-intro",
-        "You are looking at one record — one row on the schema shelf. The top bar shows schema name, record id, and a link back.",
+        "The crumbs lead back to this schema and the full list. The line under the title names the declared use the page reads this record under.",
         None,
         &[],
     )
@@ -37,7 +37,7 @@ pub fn ValenceEntityIntroHelp() -> impl IntoView {
 pub fn ValenceEntityFieldsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-fields",
-        "Every column on this record appears here with its current value. Read-only fields still show so you know what the row stores.",
+        "Each field shows its type and value. A hidden field says who can read it and names the policy that hides it.",
         None,
         &[],
     )
@@ -56,7 +56,7 @@ pub fn ValenceEntityFieldsHelp() -> impl IntoView {
 pub fn ValenceEntityConnectionsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-connections",
-        "Connections list foreign keys on this record — links to rows in other schemas. Click a link to open the related record.",
+        "Points to has one link per related record. On delete says what happens to this record when the other side goes.",
         None,
         &[],
     )
@@ -75,7 +75,7 @@ pub fn ValenceEntityConnectionsHelp() -> impl IntoView {
 pub fn ValenceEntityOwnerHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-owner",
-        "Owner shows who controls this record today and any recent ownership transfers.",
+        "The owner's name and handle show when you may read their user record. Transfer history lists past owners.",
         Some("Privacy policies often key off the owner when deciding read and write access."),
         &[],
     )
@@ -132,8 +132,8 @@ pub fn ValenceEntityIterRunHelp() -> impl IntoView {
 pub fn ValenceEntityDeletionsHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-deletions",
-        "When a cascade delete is queued for this record, the active or recent deletion run shows here.",
-        Some("Admins can queue a new deletion from quick actions when policy allows."),
+        "Requests to remove this record show here. Admins start one with Delete this record in Quick actions.",
+        None,
         &[],
     )
 }
@@ -151,7 +151,7 @@ pub fn ValenceEntityDeletionsHelp() -> impl IntoView {
 pub fn ValenceEntityExportHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-entity-export",
-        "Export downloads this record's field values for offline review or support tickets.",
+        "Export downloads a JSON copy of the fields you can read on this record.",
         None,
         &[],
     )

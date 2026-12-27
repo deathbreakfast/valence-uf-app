@@ -134,7 +134,7 @@ pub(crate) fn transfer_row_from_value(v: serde_json::Value) -> Option<OwnershipT
             .unwrap_or_default(),
         transferred_at: v
             .get("transferred_at")
-            .map(json_scalar_string)
+            .map(|t| valence_backend::rfc3339_from_json(t).unwrap_or_else(|| json_scalar_string(t)))
             .unwrap_or_default(),
         transferred_by: v
             .get("transferred_by")
@@ -172,14 +172,140 @@ pub(crate) fn owner_entity_path_for_kind(
     ))
 }
 
+/// The viewer's user id, when the request actor is a signed-in user.
+pub(crate) fn viewer_user_id(viewer_v: &valence::Valence) -> Option<String> {
+    match viewer_v.actor() {
+        valence::Actor::User { user_id } => Some(user_id.clone()),
+        _ => None,
+    }
+}
+
+/// Whether the viewer is the user `user_id`. Session actors may carry a `user:` prefix.
+pub(crate) fn viewer_is_user(viewer_v: &valence::Valence, user_id: &str) -> bool {
+    use super::my_data::bare_record_id;
+    viewer_user_id(viewer_v)
+        .is_some_and(|viewer| bare_record_id("user", &viewer) == bare_record_id("user", user_id))
+}
+
+/// Load a user's `user` and Lepton `user_profile` rows under the viewer's own Valence and
+/// build the owner card's name, handle and email from the fields their policies allow.
+///
+/// `None` when the viewer may read neither row.
+pub(crate) async fn load_owner_contact(
+    user_id: &str,
+    viewer_v: &valence::Valence,
+) -> Option<valence_backend::OwnerContact> {
+    use valence::query::{QueryCore, RecordPredicate};
+
+    let user = match QueryCore::get_entity(
+        "user",
+        user_id,
+        viewer_v,
+        valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **load the owner's user record** so the owner card can show their name, handle and email. Each shows only when the viewer may read it."#),
+    )
+    .await
+    {
+        Ok(Some(entity)) => Some(serde_json::Value::Object(entity.data.into_iter().collect())),
+        _ => None,
+    };
+
+    let profile = if SchemaRegistry::global()
+        .get_schema("user_profile")
+        .is_some()
+    {
+        let ids: Vec<valence::IdOnlyRecord> = QueryCore::new("user_profile".to_string())
+            .select(vec!["id".to_string()])
+            .where_record(
+                "user".to_string(),
+                RecordPredicate::Equals(valence::RecordId::new("user", user_id)),
+            )
+            .limit(1)
+            .execute(
+                viewer_v,
+                valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **find the owner's profile** so the owner card can show the person's display name and handle instead of a raw id. Only the profile's id is read here; its fields load next under their own policies."#),
+            )
+            .await
+            .unwrap_or_default();
+        match ids.into_iter().next() {
+            Some(row) => {
+                let id = row
+                    .id
+                    .strip_prefix("user_profile:")
+                    .map(str::to_string)
+                    .unwrap_or(row.id);
+                match QueryCore::get_entity(
+                    "user_profile",
+                    &id,
+                    viewer_v,
+                    valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **load the owner's profile** so the owner card shows their display name, chat handle and contact email. Each field shows only when its own read policy lets the viewer see it."#),
+                )
+                .await
+                {
+                    Ok(Some(entity)) => {
+                        Some(serde_json::Value::Object(entity.data.into_iter().collect()))
+                    }
+                    _ => None,
+                }
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
+
+    valence_backend::owner_contact_from_records(user.as_ref(), profile.as_ref(), user_id)
+}
+
+/// Owner name shown when the viewer can't read the owner's user record.
+pub(crate) const OWNER_HIDDEN: &str = "Owner hidden";
+
+/// Owner as the hidden-record state shows it; "Owner hidden" for a user the viewer can't
+/// read, `None` when the ownership row is incomplete.
+pub(crate) async fn owner_summary_from_ownership(
+    ownership: &serde_json::Value,
+    viewer_v: &valence::Valence,
+) -> Option<OwnerSummary> {
+    let owner_kind = ownership.get("owner_type").and_then(|v| v.as_str())?;
+    let owner_id = ownership.get("owner_id").and_then(|v| v.as_str())?;
+    let owner_entity_path =
+        owner_entity_path_for_kind(&SchemaRegistry::global(), owner_kind, owner_id);
+    if owner_kind == "user" {
+        Some(match load_owner_contact(owner_id, viewer_v).await {
+            Some(contact) => OwnerSummary {
+                name: contact.name,
+                handle: contact.handle,
+                email: contact.email,
+                owner_entity_path,
+            },
+            None => OwnerSummary {
+                name: OWNER_HIDDEN.to_string(),
+                handle: String::new(),
+                email: None,
+                owner_entity_path: None,
+            },
+        })
+    } else {
+        Some(OwnerSummary {
+            name: non_user_owner_name(owner_kind, owner_id),
+            handle: owner_id.to_string(),
+            email: None,
+            owner_entity_path,
+        })
+    }
+}
+
+fn non_user_owner_name(owner_kind: &str, owner_id: &str) -> String {
+    match owner_kind {
+        "system" => "System".to_string(),
+        kind => format!("{kind} {owner_id}"),
+    }
+}
+
 pub(crate) async fn build_owner_from_ownership(
     ownership: &serde_json::Value,
     transfers: Vec<OwnershipTransferRow>,
     viewer_v: &valence::Valence,
 ) -> Owner {
-    use valence::query::QueryCore;
-    use valence_backend::owner_contact_from_user_record;
-
     let owner_kind = ownership
         .get("owner_type")
         .and_then(|v| v.as_str())
@@ -200,26 +326,19 @@ pub(crate) async fn build_owner_from_ownership(
     let owner_entity_path = owner_entity_path_for_kind(&registry, &owner_kind, &owner_id);
 
     let (name, email, handle) = if owner_kind == "user" {
-        // Resolve under viewer Valence so user-field privacy (email) applies.
-        let user = match QueryCore::get_entity(
-            "user",
-            &owner_id,
-            viewer_v,
-            valence::use_!(r#"In the **Valence ops console**, on an **entity detail** page, we **load the owning user** so the ownership panel can show name, email, and handle under the viewer's privacy rules. Authenticated operators see that contact info on the page."#),
-        )
-        .await
-        {
-            Ok(Some(entity)) => Some(serde_json::Value::Object(entity.data.into_iter().collect())),
-            _ => None,
-        };
-        owner_contact_from_user_record(user.as_ref(), &owner_id)
+        match load_owner_contact(&owner_id, viewer_v).await {
+            Some(c) => (c.name, c.email, c.handle),
+            None => (OWNER_HIDDEN.to_string(), None, String::new()),
+        }
     } else {
-        let name = format!("{owner_kind}: {owner_id}");
-        let email = "—".to_string();
-        let handle = owner_id.clone();
-        (name, email, handle)
+        (
+            non_user_owner_name(&owner_kind, &owner_id),
+            None,
+            owner_id.clone(),
+        )
     };
 
+    let is_viewer = owner_kind == "user" && viewer_is_user(viewer_v, &owner_id);
     let role = format!("{} · {}", owner_kind, ownership_status);
 
     Owner {
@@ -228,6 +347,7 @@ pub(crate) async fn build_owner_from_ownership(
         role,
         email,
         handle,
+        is_viewer,
         owner_kind,
         ownership_status,
         owner_entity_path,

@@ -228,18 +228,39 @@ pub struct DataUseRow {
     pub source_schema: Option<String>,
     /// GitHub-style blob URL on the default branch.
     pub source_url: String,
+    /// True for the console's own reads (declared in this app).
+    #[serde(default)]
+    pub console: bool,
+    /// Which schemas an Unscoped read can reach; set on the Unscoped uses page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<DataUseReach>,
+}
+
+/// The schemas a cross-schema read can touch, for the Unscoped uses page.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DataUseReach {
+    /// What to show in the Can reach column.
+    pub label: String,
+    /// True when a reachable schema carries the `owned_by_user` trait.
+    pub user_data: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntityRecord {
     pub id: String,
     pub values: BTreeMap<String, String>,
+    /// Related record ids per connection field, one entry per related record.
+    #[serde(default)]
+    pub links: BTreeMap<String, Vec<String>>,
 }
 
 /// Sample record containing only the ID field
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SampleRecord {
     pub id: String,
+    /// RFC 3339 created time, from the ownership row or a ULID-style id.
+    #[serde(default)]
+    pub created_at: Option<String>,
 }
 
 /// One row from `valence_ownership_transfer` (shown on the entity page).
@@ -262,8 +283,13 @@ pub struct Owner {
     pub id: String,
     pub name: String,
     pub role: String,
-    pub email: String,
+    /// Contact email, only when the viewer may read it.
+    #[serde(default)]
+    pub email: Option<String>,
     pub handle: String,
+    /// True when the owner is the person viewing the page.
+    #[serde(default)]
+    pub is_viewer: bool,
     /// Raw `owner_type` from `valence_data_ownership` (e.g. `user`, `system`).
     #[serde(default)]
     pub owner_kind: String,
@@ -295,7 +321,46 @@ pub struct EntityView {
     /// Fields hidden by privacy policies (viewer lacks permission)
     #[serde(default)]
     pub hidden_fields: Vec<String>,
+    /// For each hidden field, the read policy that hid it.
+    #[serde(default)]
+    pub hidden_field_policies: BTreeMap<String, String>,
     /// Resolved inverse connections with referencing record IDs
     #[serde(default)]
     pub inverse_connections: Vec<InverseConnectionData>,
+}
+
+/// An owner as the hidden-record state shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OwnerSummary {
+    pub name: String,
+    pub handle: String,
+    /// Only when the viewer may read it.
+    pub email: Option<String>,
+    /// Link to the owner's own record page, when the owner is a known schema.
+    pub owner_entity_path: Option<String>,
+}
+
+/// A record that exists but whose read policy denies the viewer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HiddenRecord {
+    pub schema_name: String,
+    pub entity_id: String,
+    /// The read policy that hides it.
+    pub policy: String,
+    /// `None` when the viewer can't read the owner's user record either.
+    pub owner: Option<OwnerSummary>,
+    /// RFC 3339 created time, when the ownership row or the id carries one.
+    pub created_at: Option<String>,
+    pub deletions: Vec<DeletionRequest>,
+}
+
+/// What the entity page can show for a schema and id.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum EntityViewResult {
+    /// The viewer may read the record.
+    Found(Box<EntityView>),
+    /// The record exists and its read policy denies the viewer.
+    Hidden(HiddenRecord),
+    /// No record in `schema_name` has this id (or the schema is unknown).
+    Missing { schema_name: String },
 }
