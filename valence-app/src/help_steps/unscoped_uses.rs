@@ -18,8 +18,8 @@ use super::help_stack;
 pub fn ValenceUnscopedUsesIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-unscoped-uses-intro",
-        "Unscoped uses lists Valence calls that are not tied to one schema or trait — usually QueryCore walks across the catalog.",
-        Some("Open a purpose to see why the code runs that path, then use View source when a repository URL is available."),
+        "These reads and writes span schemas, so no single schema page lists them. Can reach names the schemas each one can touch.",
+        Some("Reaches user data marks a read that can touch a schema with the owned_by_user trait."),
         &[],
     )
 }

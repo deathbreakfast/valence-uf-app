@@ -18,8 +18,10 @@
 //! - **Ops path encoding** — Builds percent-encoded path segments for `/valence` hrefs via
 //!   [`encode_ops_path_segment`], [`valence_schema_path`], [`valence_entity_path`],
 //!   [`valence_iter_run_path`], [`valence_deletion_run_path`], and [`valence_trait_path`].
-//! - **Owner contact redaction** — Builds operator-safe contact display from user rows via
-//!   [`owner_contact_from_user_record`].
+//! - **Owner contact redaction** — Builds operator-safe contact display from user and
+//!   profile rows via [`owner_contact_from_records`].
+//! - **Record times** — Reads stored instants and ULID-style ids as RFC 3339 for
+//!   `Timestamp` via [`rfc3339_from_json`] and [`created_at_from_id`].
 //! - **Storage snapshot** — Declares the daily Spectra storage tables, reads their newest run,
 //!   and builds the Storage and Your data page state with a named fallback for every input.
 //!   Row contract and fallbacks: [`storage`].
@@ -146,6 +148,7 @@ mod lookup;
 mod map;
 mod owner_contact;
 mod page_query;
+mod record_time;
 pub mod storage;
 mod types;
 mod validate;
@@ -161,8 +164,9 @@ pub use lookup::{
     sort_schemas_by_name, sort_traits_by_name,
 };
 pub use map::{clamp_deletion_list_limit, deletion_run_view_from_value};
-pub use owner_contact::owner_contact_from_user_record;
+pub use owner_contact::{owner_contact_from_records, OwnerContact};
 pub use page_query::{apply_schema_page_query, apply_trait_page_query};
+pub use record_time::{created_at_from_id, rfc3339_from_json};
 pub use types::{
     DeletionRunView, DeletionStepView, IterBatchView, IterEntityEvaluation, IterInfo,
     IterRowErrorView, IterRunSummary, IterRunView, SchemaListItem, TraitListItem, ITERS_PAGE_SIZE,

@@ -5,7 +5,7 @@ use orbital::components::{
     Caption1, Card, CardContent, EmptyState, Link, MarkdownView, MessageBar, MessageBarIntent,
     ScrollArea, Stack, StackConfig, Tag, ThemeColor,
 };
-use orbital::primitives::{Flex, FlexAlign, FlexGap, FlexWrap, Tab, TabList};
+use orbital::primitives::{Badge, BadgeColor, Flex, FlexAlign, FlexGap, FlexWrap, Tab, TabList};
 use orbital_markdown::OrbitalMarkdownOptions;
 use turf::inline_style_sheet_values;
 
@@ -218,6 +218,8 @@ pub fn DataUsesPanel(
                                             let file = row.file.clone();
                                             let line = row.line;
                                             let crate_name = row.crate_name.clone();
+                                            let console = row.console;
+                                            let reach = row.reach.clone();
                                             view! {
                                                 <div class=row_class data-testid="valence-data-use-row">
                                                     <MarkdownView
@@ -225,11 +227,35 @@ pub fn DataUsesPanel(
                                                         render_options=OrbitalMarkdownOptions::default()
                                                         class=purpose_class
                                                     />
+                                                    {reach.map(|reach| view! {
+                                                        <div data-testid="valence-data-use-reach">
+                                                            <Flex
+                                                                gap=META_GAP
+                                                                align=FlexAlign::Center
+                                                                wrap=FlexWrap::Wrap
+                                                            >
+                                                                <Caption1 color=ThemeColor::NeutralForeground3>
+                                                                    "Can reach"
+                                                                </Caption1>
+                                                                <Caption1>{reach.label}</Caption1>
+                                                                {reach.user_data.then(|| view! {
+                                                                    <span data-testid="valence-data-use-user-data">
+                                                                        <Badge color=BadgeColor::Warning>"Reaches user data"</Badge>
+                                                                    </span>
+                                                                })}
+                                                            </Flex>
+                                                        </div>
+                                                    })}
                                                     <Flex
                                                         gap=META_GAP
                                                         align=FlexAlign::Center
                                                         wrap=FlexWrap::Wrap
                                                     >
+                                                        {console.then(|| view! {
+                                                            <span data-testid="valence-data-use-console">
+                                                                <Tag>"Valence console"</Tag>
+                                                            </span>
+                                                        })}
                                                         {via.map(|t| view! {
                                                             <Tag>{format!("via {t}")}</Tag>
                                                         })}

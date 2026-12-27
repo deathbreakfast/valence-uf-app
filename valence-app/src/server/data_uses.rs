@@ -11,7 +11,10 @@ use valence::TraitRegistry;
 use valence_backend::{validate_schema_name, validate_trait_name};
 
 #[cfg(feature = "ssr")]
-use super::data_use_rows::{installed_entries, schema_rows, trait_rows, unscoped_rows};
+use super::data_use_rows::{
+    console_rows_for_schema, installed_entries, schema_rows, trait_rows, unscoped_rows,
+    ReachContext,
+};
 use super::types::{DataUseRow, PersonalFieldRow};
 
 /// Error code prefix returned by the data-use server functions when the host never
@@ -46,7 +49,7 @@ pub async fn get_schema_data_uses(schema_name: String) -> Result<Vec<DataUseRow>
             .map(|s| s.meta.repository)
             .unwrap_or_default();
 
-        let rows = schema_rows(
+        let mut rows = schema_rows(
             entries,
             &schema_name,
             &schema_repo,
@@ -58,6 +61,10 @@ pub async fn get_schema_data_uses(schema_name: String) -> Result<Vec<DataUseRow>
             },
             resolve_peer_from_registry,
         );
+        let has_connections = SchemaRegistry::global()
+            .get_schema(&schema_name)
+            .is_some_and(|m| !m.schema.connections.is_empty());
+        rows.extend(console_rows_for_schema(entries, has_connections));
 
         tracing::debug!(
             target = "schema",
@@ -144,7 +151,7 @@ pub async fn get_unscoped_data_uses() -> Result<Vec<DataUseRow>, ServerFnError> 
     {
         super::helpers::require_authenticated_session().await?;
         let entries = installed_entries(DataUseCatalog::global(), "unscoped")?;
-        let rows = unscoped_rows(entries);
+        let rows = unscoped_rows(entries, &reach_context());
 
         tracing::debug!(
             target = "unscoped",
@@ -156,6 +163,36 @@ pub async fn get_unscoped_data_uses() -> Result<Vec<DataUseRow>, ServerFnError> 
     #[cfg(not(feature = "ssr"))]
     {
         unreachable!("Server functions require SSR feature")
+    }
+}
+
+/// Registered schemas, the ones carrying `owned_by_user`, and the ones with connections.
+#[cfg(feature = "ssr")]
+fn reach_context() -> ReachContext {
+    let registry = SchemaRegistry::global();
+    let schemas: Vec<String> = registry
+        .list_schemas()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let user_data = TraitRegistry::global()
+        .tables_for_trait("owned_by_user")
+        .iter()
+        .map(|t| t.to_string())
+        .collect();
+    let connected = schemas
+        .iter()
+        .filter(|s| {
+            registry
+                .get_schema(s)
+                .is_some_and(|m| !m.schema.connections.is_empty())
+        })
+        .cloned()
+        .collect();
+    ReachContext {
+        schemas,
+        user_data,
+        connected,
     }
 }
 

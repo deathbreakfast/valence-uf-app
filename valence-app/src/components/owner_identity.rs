@@ -1,138 +1,137 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
-use orbital::components::{Body1, Caption1, EmptyState, IdentityCard, Stack, StackConfig};
+use orbital::components::{
+    Body1, Caption1, EmptyState, Link, Persona, PersonaConfig, PersonaSecondaryText, ThemeColor,
+};
 use orbital::primitives::*;
+use uf_product::primitives::Timestamp;
 
 use crate::server::{Owner, OwnershipTransferRow};
-
-const META_STACK: StackConfig = StackConfig {
-    gap: FlexGap::Size(8),
-    horizontal: false,
-    align: None,
-    justify: None,
-};
-
-fn is_placeholder(value: &str) -> bool {
-    value.is_empty() || value == "—" || value.eq_ignore_ascii_case("unknown")
-}
 
 fn owner_is_unknown(owner: &Owner) -> bool {
     owner.name == "Unknown" && owner.id == "unknown"
 }
 
-fn optional_field(value: String) -> Option<String> {
-    if is_placeholder(&value) {
-        None
-    } else {
-        Some(value)
+/// The ownership status in words: `active` → "Active member".
+pub(crate) fn ownership_status_words(owner_kind: &str, status: &str) -> String {
+    match (owner_kind, status) {
+        ("user", "active") => "Active member".to_string(),
+        (_, "active") => "Active".to_string(),
+        (_, "pending_deletion") => "Being deleted".to_string(),
+        (_, other) => {
+            let spaced = other.replace('_', " ");
+            let mut chars = spaced.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => spaced,
+            }
+        }
     }
 }
 
-/// Owner badges + identity card for Valence entity pages.
+/// "@handle · Active member", or just the status when the handle is hidden.
+pub(crate) fn owner_secondary_text(handle: &str, owner_kind: &str, status: &str) -> String {
+    let status = ownership_status_words(owner_kind, status);
+    if handle.is_empty() || handle == "—" {
+        status
+    } else {
+        format!("@{handle} · {status}")
+    }
+}
+
+/// Owner Persona for Valence entity pages: name, handle and status, a "You" badge on the
+/// viewer's own record, and an email link when the viewer may read it.
 #[component]
 pub fn ValenceOwnerIdentity(owner: Owner) -> impl IntoView {
-    let owner_name = owner.name.clone();
-    let owner_role = owner.role.clone();
-    let owner_email = owner.email.clone();
-    let owner_handle = owner.handle.clone();
-    let owner_kind = owner.owner_kind.clone();
-    let ownership_status = owner.ownership_status.clone();
-    let owner_entity_path = owner.owner_entity_path.clone();
-    let unknown = owner_is_unknown(&owner);
-
-    let subtitle = optional_field(owner_role);
-    let email = optional_field(owner_email);
-    let handle = optional_field(owner_handle);
-
-    view! {
-        <Stack config=META_STACK>
-            <Flex align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
-                <span data-testid="valence-owner-kind">
-                    <Badge>{owner_kind.clone()}</Badge>
-                </span>
-                <span data-testid="valence-owner-status">
-                    <Badge color=BadgeColor::Subtle>{ownership_status.clone()}</Badge>
-                </span>
-                {owner_entity_path.clone().map(|path| {
-                    view! {
-                        <span data-testid="valence-owner-entity-link">
-                            <A href=path.clone()>"Open owner record"</A>
-                        </span>
-                    }
-                    .into_any()
-                }).unwrap_or_else(|| view! { <span></span> }.into_any())}
-            </Flex>
-            {if unknown {
-                view! {
-                    <div data-testid="valence-owner-identity-empty">
-                        <EmptyState message="No owner assigned" />
-                    </div>
-                }.into_any()
-            } else {
-                view! {
-                    <div data-testid="valence-owner-identity-card">
-                        <IdentityCard
-                            name=owner_name.clone()
-                            title=owner_name.clone()
-                            subtitle=subtitle
-                            email=email
-                            handle=handle
-                            avatar_size=40
-                        />
-                    </div>
-                }.into_any()
-            }}
-        </Stack>
+    if owner_is_unknown(&owner) {
+        return view! {
+            <div data-testid="valence-owner-identity-empty">
+                <EmptyState message="No owner assigned" />
+            </div>
+        }
+        .into_any();
     }
+    let secondary = owner_secondary_text(&owner.handle, &owner.owner_kind, &owner.ownership_status);
+    let email = owner.email.clone();
+    view! {
+        <Flex vertical=true gap=FlexGap::Small>
+            <Flex align=FlexAlign::Center gap=FlexGap::Small wrap=FlexWrap::Wrap>
+                <div data-testid="valence-owner-identity-card">
+                    <Persona config=PersonaConfig::named(owner.name.clone())>
+                        <PersonaSecondaryText slot>{secondary}</PersonaSecondaryText>
+                    </Persona>
+                </div>
+                {owner.is_viewer.then(|| view! {
+                    <span data-testid="valence-owner-you">
+                        <Badge color=BadgeColor::Brand>"You"</Badge>
+                    </span>
+                })}
+            </Flex>
+            {email.map(|email| {
+                let href = format!("mailto:{email}");
+                view! {
+                    <span data-testid="valence-owner-email">
+                        <Link href=href>{email}</Link>
+                    </span>
+                }
+            })}
+        </Flex>
+    }
+    .into_any()
 }
 
-/// Transfer history list for ownership changes.
+/// Transfer history for ownership changes, newest first, with Timestamps.
 #[component]
 pub fn ValenceOwnerTransferHistory(transfers: Vec<OwnershipTransferRow>) -> impl IntoView {
-    let transfers = StoredValue::new(transfers);
-
-    let (style_sheet, class_names) = turf::inline_style_sheet_values! {
-        .TransferLine {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            margin: 8px 0;
+    if transfers.is_empty() {
+        return view! {
+            <div data-testid="valence-entity-transfer-history-list">
+                <Caption1 color=ThemeColor::NeutralForeground3>"Never transferred."</Caption1>
+            </div>
         }
-    };
-
+        .into_any();
+    }
+    let rows = transfers
+        .into_iter()
+        .map(|t| {
+            let line = format!(
+                "From {} {} to {} {}",
+                t.from_owner_type, t.from_owner_id, t.to_owner_type, t.to_owner_id
+            );
+            view! {
+                <Flex vertical=true gap=FlexGap::Small>
+                    <Body1>{line}</Body1>
+                    <Caption1 color=ThemeColor::NeutralForeground3>
+                        <Timestamp value=t.transferred_at.clone() />
+                        {format!(" by {}", t.transferred_by)}
+                    </Caption1>
+                    {t.reason.map(|r| view! { <Caption1>{r}</Caption1> })}
+                </Flex>
+            }
+        })
+        .collect_view();
     view! {
-        <style>{style_sheet}</style>
         <div data-testid="valence-entity-transfer-history-list">
-            {if transfers.get_value().is_empty() {
-                view! { <Caption1>"No transfers recorded."</Caption1> }.into_any()
-            } else {
-                view! {
-                    <For
-                        each=move || transfers.get_value()
-                        key=|t| t.id.clone()
-                        let:t
-                    >
-                        <div class=class_names.transfer_line>
-                            <Body1>
-                                {format!(
-                                    "{} → {} · {}",
-                                    t.from_owner_type, t.to_owner_type, t.transferred_at
-                                )}
-                            </Body1>
-                            <Caption1>
-                                {format!(
-                                    "by {} · {} → {}",
-                                    t.transferred_by, t.from_owner_id, t.to_owner_id
-                                )}
-                            </Caption1>
-                            {t.reason.clone().map(|r| {
-                                view! { <Caption1>{r}</Caption1> }.into_any()
-                            }).unwrap_or_else(|| view! { <span></span> }.into_any())}
-                        </div>
-                    </For>
-                }
-                .into_any()
-            }}
+            <Flex vertical=true gap=FlexGap::Medium>{rows}</Flex>
         </div>
+    }
+    .into_any()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secondary_text_reads_as_handle_and_status() {
+        assert_eq!(
+            owner_secondary_text("priya", "user", "active"),
+            "@priya · Active member"
+        );
+        assert_eq!(owner_secondary_text("", "user", "active"), "Active member");
+        assert_eq!(
+            ownership_status_words("user", "pending_deletion"),
+            "Being deleted"
+        );
+        assert_eq!(ownership_status_words("system", "on_hold"), "On hold");
     }
 }

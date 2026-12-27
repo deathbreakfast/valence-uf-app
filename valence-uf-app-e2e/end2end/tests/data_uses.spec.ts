@@ -1,6 +1,8 @@
 import { test, expect, seedAuth, waitForHydrated, expandShellNav } from "./fixtures";
 import type { Page } from "@playwright/test";
 
+test.use({ timezoneId: "UTC" });
+
 /** Distinctive purpose substrings from `src/data_use_catalog_fixtures.rs` (scan snapshot). */
 const PURPOSE = {
   // Must not match file-path captions (`…/data_use_catalog_fixtures.rs`) or e2e_valence.
@@ -243,6 +245,31 @@ test.describe("pw-valence-data-uses", () => {
       "href",
       /github\.com\/unified-field-dev\/valence-uf-app\/blob\/main\//,
     );
+  });
+
+  test("Unscoped uses say which schemas each read can reach", async ({ page }) => {
+    await seedAuth(page, "admin");
+    await openUnscopedUses(page);
+    const panel = page.getByTestId("valence-unscoped-data-uses");
+    const search = panel
+      .getByTestId("valence-data-use-row")
+      .filter({ hasText: "Look up an id from search" })
+      .first();
+    await expect(search).toBeVisible({ timeout: 60_000 });
+    await expect(search.getByTestId("valence-data-use-console")).toContainText("Valence console");
+    await expect(search.getByTestId("valence-data-use-reach")).toContainText(
+      "Every schema; a record shows only if its read policy allows",
+    );
+    const points = panel
+      .getByTestId("valence-data-use-row")
+      .filter({ hasText: "List records that point here" })
+      .first();
+    await expect(points.getByTestId("valence-data-use-reach")).toContainText(
+      "Schemas with a connection to the open record",
+    );
+    await expect(
+      dataUseRow(panel, PURPOSE.unscoped).getByTestId("valence-data-use-reach"),
+    ).toContainText("Can reach");
   });
 
   test("TM-UI-U-5 unauthenticated Unscoped denied", async ({ page }) => {

@@ -49,6 +49,12 @@ pub const E2E_ITER_NAME: &str = "e2e_lab_iter";
 pub const E2E_MY_NOTE_IDS: [&str; 2] = ["e2e-my-note-1", "e2e-my-note-2"];
 /// `e2e_bookmark` record owned by `admin` for the Your data page.
 pub const E2E_MY_BOOKMARK_ID: &str = "e2e-my-bookmark-1";
+/// `e2e_card` record the record page suite opens: owned by admin, two tags.
+pub const E2E_CARD_ID: &str = "e2e-card-1";
+/// Tags linked from [`E2E_CARD_ID`].
+pub const E2E_CARD_TAG_IDS: [&str; 2] = ["e2e-tag-ops", "e2e-tag-venue"];
+/// `e2e_note` record owned by `stranger`, which admin can't read.
+pub const E2E_STRANGER_NOTE_ID: &str = "e2e-stranger-note";
 
 struct HiggsFactory(RouterValenceFactory);
 
@@ -316,6 +322,105 @@ async fn seed_my_data_records(system: &Valence) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Seed the record page fixtures: a card admin owns with two tags, and a Lepton profile
+/// that names admin. Rows go straight to the table backend (fixture arrangement, not a
+/// request path); the edges and profile use the System fixture Valence.
+async fn seed_record_page_records(system: &Valence) -> anyhow::Result<()> {
+    use valence::owner_ref::{OwnerKind, OwnerRef};
+    use valence::ownership::OwnershipService;
+    use valence::RecordId;
+
+    for tag in E2E_CARD_TAG_IDS {
+        system
+            .backend_for_table("e2e_card_tag")
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .upsert_record("e2e_card_tag", tag, serde_json::json!({ "id": tag }))
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    }
+    system
+        .backend_for_table("e2e_card")
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .upsert_record(
+            "e2e_card",
+            E2E_CARD_ID,
+            serde_json::json!({
+                "id": E2E_CARD_ID,
+                "user": "admin",
+                "title": "Book the venue for the June meetup",
+                "status": "in_progress",
+                "due_on": "2026-06-04T17:00:00Z",
+                "private_note": "Ask about parking",
+            }),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    OwnershipService::ensure_active_ownership(
+        "e2e_card",
+        E2E_CARD_ID,
+        OwnerRef {
+            owner_id: "admin".to_string(),
+            owner_kind: OwnerKind::User,
+        },
+        system,
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    for tag in E2E_CARD_TAG_IDS {
+        system
+            .relate_edge(
+                "e2e_card_tags",
+                &RecordId::new("e2e_card", E2E_CARD_ID),
+                &RecordId::new("e2e_card_tag", tag),
+                valence::use_!(r#"**Test:** Fixture **card tag edge** write in `e2e_valence` so the record page suite has one link per related record. CI and developers running the suite only."#),
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    }
+
+    seed_user("stranger", true, system).await;
+    system
+        .backend_for_table("e2e_note")
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .upsert_record(
+            "e2e_note",
+            E2E_STRANGER_NOTE_ID,
+            serde_json::json!({ "id": E2E_STRANGER_NOTE_ID, "user": "stranger", "title": "Private" }),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    OwnershipService::ensure_active_ownership(
+        "e2e_note",
+        E2E_STRANGER_NOTE_ID,
+        OwnerRef {
+            owner_id: "stranger".to_string(),
+            owner_kind: OwnerKind::User,
+        },
+        system,
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let now = Utc::now();
+    let profile = lepton::generated::UserProfile::new(
+        RecordId::new("user", "admin"),
+        "Avery Admin".into(),
+        "Avery Admin".into(),
+        now,
+        now,
+        None,
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    lepton::generated::UserProfile::create(
+        profile,
+        system,
+        valence::use_!(r#"**Test:** Fixture **User Profile** save in `e2e_valence` so the owner card can show a display name. CI and developers running the suite only."#),
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(())
+}
+
 /// Build shared Valence/Higgs once and seed baseline fixtures.
 pub async fn init_e2e_valence() {
     if E2E_STATE.get().is_some() {
@@ -372,6 +477,9 @@ pub async fn init_e2e_valence() {
     seed_my_data_records(&system)
         .await
         .expect("seed Your data records");
+    seed_record_page_records(&system)
+        .await
+        .expect("seed record page records");
 
     // Ensure linked crates registered the user schema used by fixtures.
     let schemas = SchemaRegistry::global().list_schemas();

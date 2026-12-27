@@ -2,152 +2,141 @@ use leptos::prelude::*;
 use leptos_router::components::A;
 use orbital::components::{Body1, Caption1, Card, CardContent, ThemeColor};
 use orbital::primitives::*;
-use turf::inline_style_sheet_values;
 
-use crate::components::{BadgeHint, FieldTypeDisplay, FieldTypeTypography, ValenceHelpCardHeader};
+use crate::components::{FieldTypeDisplay, FieldTypeTypography, ValenceHelpCardHeader};
 use crate::server::SchemaField;
+
+/// Badges for a field's flags, in the order the page shows them.
+pub(crate) fn field_flags(f: &SchemaField) -> Vec<&'static str> {
+    let mut flags = Vec::new();
+    if f.primary {
+        flags.push("Primary key");
+    }
+    if f.indexed {
+        flags.push("Indexed");
+    }
+    if f.unique {
+        flags.push("Unique");
+    }
+    if f.nullable && !f.primary {
+        flags.push("Optional");
+    }
+    flags
+}
 
 #[component]
 pub fn FieldsTable(schema_name: String, fields: Vec<SchemaField>) -> impl IntoView {
-    let schema_name = StoredValue::new(schema_name);
-    let (style_sheet, class_names) = inline_style_sheet_values! {
-        .Card {
-            width: 100%;
-            margin: 0;
-        }
-
-        .Row {
-            padding: 12px 0;
-            border-bottom: 1px solid var(--colorNeutralStroke2);
-        }
-
-        .Row:last-child {
-            border-bottom: 0;
-        }
-
-        .RowTop {
-            gap: 12px;
-            align-items: center;
-        }
-
-        .RowMeta {
-            margin-top: 4px;
-        }
-
-        .Code {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-            font-size: 13px;
-            background-color: var(--colorNeutralBackground3);
-            padding: 2px 6px;
-            border-radius: 4px;
-        }
-
-        .Actions {
-            gap: 8px;
-            align-items: center;
-            justify-content: flex-end;
-        }
-    };
-
-    let fields = StoredValue::new(fields);
+    let rows = fields
+        .into_iter()
+        .map(|f| {
+            let flags = field_flags(&f)
+                .into_iter()
+                .map(|flag| view! { <Badge appearance=BadgeAppearance::Outline>{flag}</Badge> })
+                .collect_view();
+            let from_trait = f.trait_source.clone().map(|t| {
+                let href = valence_backend::valence_trait_path(&t);
+                view! {
+                    <Caption1 color=ThemeColor::NeutralForeground3>
+                        "from " <A href=href>{t}</A>
+                    </Caption1>
+                }
+            });
+            let points_to = f.fk.clone().map(|fk| {
+                let href = valence_backend::valence_schema_path(&fk.ref_table);
+                view! {
+                    <Caption1 color=ThemeColor::NeutralForeground3>
+                        "points to " <A href=href>{fk.ref_table}</A>
+                    </Caption1>
+                }
+            });
+            let (name, type_name, context) = (f.name.clone(), f.name.clone(), schema_name.clone());
+            let field_type = f.field_type.clone();
+            view! {
+                <TableRow attr:data-testid="valence-schema-field-row">
+                    <TableCell>
+                        <Flex vertical=true gap=FlexGap::Small>
+                            <Body1><code>{name}</code></Body1>
+                            {from_trait}
+                        </Flex>
+                    </TableCell>
+                    <TableCell>
+                        <Flex vertical=true gap=FlexGap::Small>
+                            <FieldTypeDisplay
+                                field_type=field_type
+                                field_name=type_name
+                                context_name=context
+                                typography=FieldTypeTypography::Body
+                            />
+                            {points_to}
+                        </Flex>
+                    </TableCell>
+                    <TableCell>
+                        <div data-testid="valence-schema-field-flags">
+                            <Flex wrap=FlexWrap::Wrap gap=FlexGap::Small>{flags}</Flex>
+                        </div>
+                    </TableCell>
+                </TableRow>
+            }
+        })
+        .collect_view();
 
     view! {
-        <style>{style_sheet}</style>
-        <div id="valence-schema-fields" data-testid="valence-schema-fields-table-card" style="width: 100%;">
-            <Card class=class_names.card>
+        <div id="valence-schema-fields" data-testid="valence-schema-fields-table-card">
+            <Card>
                 <ValenceHelpCardHeader
                     title="Fields"
-                    description="Columns stored for each record in this table."
+                    description="Columns stored for each record in this schema."
                     info=view! {
                         <Caption1>
-                            "Optional means the field can be empty. Indexed fields are faster to search. Unique fields cannot repeat across records."
+                            "Optional fields can be empty. Indexed fields are faster to search. Unique fields can't repeat across records."
                         </Caption1>
                     }.into_any()
                 />
                 <CardContent>
-                    <Flex vertical=true>
-                        <For each=move || fields.get_value() key=|f| f.name.clone() let:f>
-                            {
-                                let fk_ref = f.fk.clone();
-                                let trait_source = f.trait_source.clone();
-                                let field_name = f.name.clone();
-                                let type_field_name = f.name.clone();
-                                let field_type = f.field_type.clone();
-                                view! {
-                                    <div class=class_names.row>
-                                        <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center>
-                                            <div>
-                                                <Flex class=class_names.row_top align=FlexAlign::Center>
-                                                    <Body1>
-                                                        <code class=class_names.code>{field_name.clone()}</code>
-                                                    </Body1>
-                                                    <FieldTypeDisplay
-                                                        field_type=field_type
-                                                        field_name=type_field_name
-                                                        context_name=schema_name.get_value()
-                                                        typography=FieldTypeTypography::Caption
-                                                    />
-                                                </Flex>
-                                                <div class=class_names.row_meta>
-                                                    <Caption1 color=ThemeColor::NeutralForeground3>
-                                                        {format!(
-                                                            "optional: {} • searchable: {} • unique: {} • default: {}",
-                                                            if f.nullable { "yes" } else { "no" },
-                                                            if f.indexed { "yes" } else { "no" },
-                                                            if f.unique { "yes" } else { "no" },
-                                                            f.default.clone().unwrap_or_else(|| "—".to_string())
-                                                        )}
-                                                    </Caption1>
-                                                </div>
-                                            </div>
-                                            <Flex class=class_names.actions align=FlexAlign::Center>
-                                                {if f.primary {
-                                                    view! {
-                                                        <BadgeHint
-                                                            label="PK".to_string()
-                                                            tooltip="Primary key — uniquely identifies each record"
-                                                        />
-                                                    }.into_any()
-                                                } else {
-                                                    view! {}.into_any()
-                                                }}
-                                                {if let Some(fk) = &fk_ref {
-                                                    let ref_table = fk.ref_table.clone();
-                                                    view! {
-                                                        <A href=valence_backend::valence_schema_path(&ref_table)>
-                                                            <Button appearance=ButtonAppearance::Subtle>
-                                                                {format!("FK → {}", ref_table)}
-                                                            </Button>
-                                                        </A>
-                                                    }.into_any()
-                                                } else {
-                                                    view! {}.into_any()
-                                                }}
-                                                {match trait_source {
-                                                    Some(trait_name) => {
-                                                        let href = valence_backend::valence_trait_path(&trait_name);
-                                                        view! {
-                                                            <Caption1 color=ThemeColor::NeutralForeground3>
-                                                                "Inherited from "
-                                                                <A href=href>
-                                                                    <Button appearance=ButtonAppearance::Subtle>
-                                                                        {trait_name}
-                                                                    </Button>
-                                                                </A>
-                                                            </Caption1>
-                                                        }.into_any()
-                                                    }
-                                                    None => view! {}.into_any(),
-                                                }}
-                                            </Flex>
-                                        </Flex>
-                                    </div>
-                                }
-                            }
-                        </For>
-                    </Flex>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHeaderCell>"Field"</TableHeaderCell>
+                                <TableHeaderCell>"Type"</TableHeaderCell>
+                                <TableHeaderCell>"Flags"</TableHeaderCell>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>{rows}</TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(primary: bool, indexed: bool, unique: bool, nullable: bool) -> SchemaField {
+        SchemaField {
+            name: "f".into(),
+            field_type: "string".into(),
+            primary,
+            nullable,
+            indexed,
+            unique,
+            default: None,
+            fk: None,
+            trait_source: None,
+        }
+    }
+
+    #[test]
+    fn flags_list_in_order() {
+        assert_eq!(
+            field_flags(&field(true, false, true, false)),
+            vec!["Primary key", "Unique"]
+        );
+        assert_eq!(
+            field_flags(&field(false, true, false, true)),
+            vec!["Indexed", "Optional"]
+        );
+        assert!(field_flags(&field(false, false, false, false)).is_empty());
     }
 }

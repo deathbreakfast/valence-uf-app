@@ -347,6 +347,12 @@ const VALENCE_HELP_STEPS_SEEN = [
   },
   {
     route: "/valence/traits/:trait_name",
+    feature_highlight: "valence-trait-policies",
+    spotlight: "valence-trait-policies",
+    replay: false,
+  },
+  {
+    route: "/valence/traits/:trait_name",
     feature_highlight: "valence-trait-fields",
     spotlight: "valence-trait-fields",
     replay: false,

@@ -18,7 +18,7 @@ use super::help_stack;
 pub fn ValenceTraitsIntroHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-traits-intro",
-        "Traits are reusable field bundles — shared shapes that multiple schemas can include, like a standard address block used on several forms.",
+        "Traits are shared sets of fields and policies that schemas include.",
         Some("If the table is empty, no traits are registered yet."),
         &[],
     )
@@ -37,7 +37,7 @@ pub fn ValenceTraitsIntroHelp() -> impl IntoView {
 pub fn ValenceTraitsTableHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-traits-table",
-        "Each row is one trait. Compare name, field count, and which schemas implement it before opening detail.",
+        "Each row is one trait, with its field count and the schemas that use it.",
         None,
         &[],
     )
@@ -56,7 +56,7 @@ pub fn ValenceTraitsTableHelp() -> impl IntoView {
 pub fn ValenceTraitsOpenHelp() -> impl IntoView {
     help_stack(
         "help-step-valence-traits-open",
-        "Click a row to open the trait detail page: field definitions, connections, and the schema list that uses this bundle.",
+        "Click a row to see the fields and policies that trait adds.",
         None,
         &[],
     )

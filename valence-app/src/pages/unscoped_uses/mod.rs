@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 use orbital::components::{Body1, ContentContainer, Title3};
-use orbital::primitives::{Flex, FlexGap};
+use orbital::primitives::{Flex, FlexGap, Skeleton, SkeletonItem};
 
 use crate::components::{DataUsesLoadError, DataUsesPanel};
 use crate::server::{get_unscoped_data_uses, DataUseRow};
@@ -18,15 +18,15 @@ pub fn ValenceUnscopedUsesPage() -> impl IntoView {
                 <Flex vertical=true gap=FlexGap::Large>
                     <Title3>"Unscoped uses"</Title3>
                     <Body1>
-                        "Declared Valence access that is not tied to one schema or trait — usually QueryCore graph walks."
+                        "Reads and writes that span schemas, so no single schema page lists them. Each one says which schemas it can reach."
                     </Body1>
-                    <Suspense fallback=move || view! { <Body1>"Loading unscoped uses..."</Body1> }>
+                    <Suspense fallback=move || view! { <Skeleton><SkeletonItem width="100%" height="160px" /></Skeleton> }>
                         {move || match uses_res.get() {
                             Some(Ok(rows)) => view! {
                                 <DataUsesPanel
                                     panel_id="valence-unscoped-data-uses"
                                     title="Unscoped data uses"
-                                    description="Purpose strings for cross-schema or raw QueryCore entry points."
+                                    description="Why each cross-schema read or write happens, and the schemas it can reach."
                                     rows=rows
                                 />
                             }
@@ -35,7 +35,7 @@ pub fn ValenceUnscopedUsesPage() -> impl IntoView {
                                 <DataUsesLoadError error=err what="unscoped uses" />
                             }
                             .into_any(),
-                            None => view! { <Body1>"Loading..."</Body1> }.into_any(),
+                            None => view! { <Skeleton><SkeletonItem width="100%" height="160px" /></Skeleton> }.into_any(),
                         }}
                     </Suspense>
                 </Flex>

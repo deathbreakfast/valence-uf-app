@@ -143,16 +143,20 @@
 //! `valence_backend::validate_entity_id`; [`delete_entity_queue`] requires `ValenceAdmin`.
 //!
 //! ```rust,ignore
-//! use valence_app::{ValenceEntityPage, get_entity_view, delete_entity_queue, EntityView};
+//! use valence_app::{ValenceEntityPage, get_entity_view, delete_entity_queue, EntityViewResult};
 //!
-//! // ValenceEntityPage calls get_entity_view for the card stack:
-//! let view: Option<EntityView> = get_entity_view("counter".into(), "singleton".into()).await?;
-//! assert_eq!(view.as_ref().map(|v| v.schema.name.as_str()), Some("counter"));
+//! // ValenceEntityPage calls get_entity_view and shows one of three states:
+//! match get_entity_view("counter".into(), "singleton".into()).await? {
+//!     EntityViewResult::Found(view) => assert_eq!(view.schema.name, "counter"),
+//!     EntityViewResult::Hidden(hidden) => println!("hidden by {}", hidden.policy),
+//!     EntityViewResult::Missing { schema_name } => println!("no such {schema_name}"),
+//! }
 //!
 //! delete_entity_queue("counter".into(), "singleton".into()).await?;
 //! ```
 //!
-//! On success `view` carries field rows and connection metadata for the entity. Deletion
+//! `Found` carries field rows and connection metadata for the entity. `Hidden` means the
+//! record exists and its read policy denies the viewer; it names that policy. Deletion
 //! queue returns after the run is accepted; denied `ValenceAdmin` sessions surface as
 //! `ServerFnError` before the queue call runs.
 //!
@@ -433,6 +437,7 @@ mod lazy_routes;
 mod pages;
 /// Permission manifest for Valence admin server functions.
 pub mod permissions;
+mod policy_words;
 /// SSR server functions and DTOs backing the Valence UI.
 pub mod server;
 
@@ -468,10 +473,10 @@ pub use server::{
     get_traits_page, get_unscoped_data_uses, list_deletion_run_steps, list_deletion_runs,
     list_iter_run_batches, list_iter_run_errors, list_iter_runs, run_iter_on_entity,
     save_storage_settings, search_schema_or_id, DashboardMyDataStats, DataUseRow, DeletionRunView,
-    EntityView, ForeignKeyRef, IterRunSummary, MyData, MyDataRecord, MyDataSchema,
-    PersonalFieldRow, Schema, SchemaEdge, SchemaField, SchemaListItem, SchemaMeta, SchemaPrivacy,
-    SearchOutcome, TraitDetail, TraitFieldInfo, TraitListItem, DATA_USE_CATALOG_NOT_INSTALLED,
-    VALENCE_ADMIN_PERMISSION,
+    EntityView, EntityViewResult, ForeignKeyRef, HiddenRecord, IterRunSummary, MyData,
+    MyDataRecord, MyDataSchema, PersonalFieldRow, Schema, SchemaEdge, SchemaField, SchemaListItem,
+    SchemaMeta, SchemaPrivacy, SearchOutcome, TraitDetail, TraitFieldInfo, TraitListItem,
+    DATA_USE_CATALOG_NOT_INSTALLED, VALENCE_ADMIN_PERMISSION,
 };
 pub use server::{
     CopiesSource, HistoryPoint, HistoryState, MeasureHow, MyStorageView, OwnerTotal, PriceState,

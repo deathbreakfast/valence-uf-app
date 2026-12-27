@@ -9,7 +9,7 @@ use leptos::prelude::ServerFnError;
 use valence::data_use::{ConnectionHopKind, DataUse, DataUseCatalog, DataUseTarget};
 
 use super::data_uses::DATA_USE_CATALOG_NOT_INSTALLED;
-use super::types::DataUseRow;
+use super::types::{DataUseReach, DataUseRow};
 
 static NOT_INSTALLED_LOGGED: AtomicBool = AtomicBool::new(false);
 
@@ -81,12 +81,141 @@ pub(crate) fn trait_rows(
         .collect()
 }
 
-/// Rows for `/valence/unscoped-uses`.
-pub(crate) fn unscoped_rows(entries: &[DataUse]) -> Vec<DataUseRow> {
+/// Package name of this app; its own `use_!` reads are "the console's".
+const CONSOLE_CRATE: &str = "valence-app";
+
+/// The console's own record reads, by the sentence their purpose starts with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ConsoleRead {
+    /// "Show a record on its detail page": any schema a record page can open.
+    ShowRecord,
+    /// "Look up an id from search": any schema.
+    LookUpId,
+    /// "List records that point here": schemas with a connection to another schema.
+    PointsHere,
+}
+
+const CONSOLE_READS: &[(&str, ConsoleRead)] = &[
+    ("Show a record on its detail page", ConsoleRead::ShowRecord),
+    ("Look up an id from search", ConsoleRead::LookUpId),
+    ("List records that point here", ConsoleRead::PointsHere),
+];
+
+/// Which console read `entry` is, when it is one.
+pub(crate) fn console_read(entry: &DataUse) -> Option<ConsoleRead> {
+    if entry.crate_name.replace('_', "-") != CONSOLE_CRATE
+        || !matches!(entry.target, DataUseTarget::Unscoped)
+    {
+        return None;
+    }
+    let text: String = entry.purpose.chars().filter(|c| *c != '*').collect();
+    let text = text.trim_start();
+    CONSOLE_READS
+        .iter()
+        .find(|(lead, _)| text.starts_with(lead))
+        .map(|(_, read)| *read)
+}
+
+/// The console's own reads that can touch rows of a schema: record pages and id search
+/// reach every schema, "List records that point here" only schemas with a connection.
+pub(crate) fn console_rows_for_schema(
+    entries: &[DataUse],
+    has_connections: bool,
+) -> Vec<DataUseRow> {
+    entries
+        .iter()
+        .filter(|e| match console_read(e) {
+            Some(ConsoleRead::ShowRecord | ConsoleRead::LookUpId) => true,
+            Some(ConsoleRead::PointsHere) => has_connections,
+            None => false,
+        })
+        .map(|e| {
+            let mut row = to_row(e, None, None, "");
+            row.console = true;
+            row
+        })
+        .collect()
+}
+
+/// What the Unscoped uses page knows about the registered schemas.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ReachContext {
+    /// Every registered schema, by table name.
+    pub schemas: Vec<String>,
+    /// Schemas that carry the `owned_by_user` trait.
+    pub user_data: Vec<String>,
+    /// Schemas with at least one connection to another schema.
+    pub connected: Vec<String>,
+}
+
+/// Label for console reads that can open any schema.
+pub(crate) const EVERY_SCHEMA: &str = "Every schema; a record shows only if its read policy allows";
+/// Label for "List records that point here".
+pub(crate) const CONNECTED_SCHEMAS: &str = "Schemas with a connection to the open record";
+/// Label for a read whose purpose names no schema.
+pub(crate) const NOT_DECLARED: &str = "Not named in its purpose";
+
+/// Schemas a purpose names, matching whole words with an optional plural `s` or `es`.
+fn schemas_named_in(purpose: &str, schemas: &[String]) -> Vec<String> {
+    let words: Vec<String> = purpose
+        .to_ascii_lowercase()
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
+    schemas
+        .iter()
+        .filter(|schema| {
+            let s = schema.to_ascii_lowercase();
+            words.iter().any(|w| {
+                w == &s
+                    || w.strip_suffix('s') == Some(s.as_str())
+                    || w.strip_suffix("es") == Some(s.as_str())
+            })
+        })
+        .cloned()
+        .collect()
+}
+
+fn reach_for(entry: &DataUse, ctx: &ReachContext) -> DataUseReach {
+    let touches_user_data = |schemas: &[String]| schemas.iter().any(|s| ctx.user_data.contains(s));
+    match console_read(entry) {
+        Some(ConsoleRead::ShowRecord | ConsoleRead::LookUpId) => DataUseReach {
+            label: EVERY_SCHEMA.to_string(),
+            user_data: !ctx.user_data.is_empty(),
+        },
+        Some(ConsoleRead::PointsHere) => DataUseReach {
+            label: CONNECTED_SCHEMAS.to_string(),
+            user_data: touches_user_data(&ctx.connected),
+        },
+        None => {
+            let named = schemas_named_in(&entry.purpose, &ctx.schemas);
+            if named.is_empty() {
+                DataUseReach {
+                    label: NOT_DECLARED.to_string(),
+                    user_data: false,
+                }
+            } else {
+                DataUseReach {
+                    user_data: touches_user_data(&named),
+                    label: named.join(", "),
+                }
+            }
+        }
+    }
+}
+
+/// Rows for `/valence/unscoped-uses`, each with the schemas it can reach.
+pub(crate) fn unscoped_rows(entries: &[DataUse], ctx: &ReachContext) -> Vec<DataUseRow> {
     entries
         .iter()
         .filter(|e| matches!(e.target, DataUseTarget::Unscoped))
-        .map(|e| to_row(e, None, None, ""))
+        .map(|e| {
+            let mut row = to_row(e, None, None, "");
+            row.console = console_read(e).is_some();
+            row.reach = Some(reach_for(e, ctx));
+            row
+        })
         .collect()
 }
 
@@ -125,6 +254,8 @@ fn to_row(
         via_trait,
         source_schema,
         source_url: github_blob_url(source_repo(entry, fallback_repo), &entry.file, entry.line),
+        console: false,
+        reach: None,
     }
 }
 
@@ -359,11 +490,95 @@ mod tests {
                 "read",
             ),
         ];
-        let rows = unscoped_rows(&entries);
+        let rows = unscoped_rows(&entries, &ReachContext::default());
         assert_eq!(rows.len(), 1);
         assert_eq!(
             rows[0].source_url,
             "https://github.com/acme/worker/blob/main/worker/src/lib.rs#L7"
         );
+    }
+
+    fn console_entry(purpose: &str) -> DataUse {
+        let mut e = entry(
+            DataUseTarget::Unscoped,
+            DataOp::Read,
+            "get_entity_read",
+            purpose,
+        );
+        e.crate_name = "valence-app".into();
+        e
+    }
+
+    fn ctx() -> ReachContext {
+        ReachContext {
+            schemas: vec!["todo".into(), "task".into(), "tag".into(), "account".into()],
+            user_data: vec!["todo".into()],
+            connected: vec!["task".into()],
+        }
+    }
+
+    #[test]
+    fn console_reads_are_recognised_by_their_lead_sentence() {
+        let show = console_entry("**Show a record on its detail page.** In the console …");
+        let search = console_entry("**Look up an id from search.** In the console …");
+        let points = console_entry("**List records that point here.** On a record's page …");
+        let other = console_entry("In the console we list iter runs.");
+        assert_eq!(console_read(&show), Some(ConsoleRead::ShowRecord));
+        assert_eq!(console_read(&search), Some(ConsoleRead::LookUpId));
+        assert_eq!(console_read(&points), Some(ConsoleRead::PointsHere));
+        assert_eq!(console_read(&other), None);
+        // Product code with the same words is not the console.
+        let product = entry(
+            DataUseTarget::Unscoped,
+            DataOp::Read,
+            "x",
+            "Show a record on its detail page.",
+        );
+        assert_eq!(console_read(&product), None);
+    }
+
+    #[test]
+    fn schema_pages_get_console_rows() {
+        let entries = vec![
+            console_entry("**Show a record on its detail page.** …"),
+            console_entry("**List records that point here.** …"),
+            console_entry("Iter runs."),
+        ];
+        let unconnected = console_rows_for_schema(&entries, false);
+        assert_eq!(unconnected.len(), 1);
+        assert!(unconnected[0].console);
+        assert_eq!(console_rows_for_schema(&entries, true).len(), 2);
+    }
+
+    #[test]
+    fn unscoped_rows_say_what_they_reach() {
+        let entries = vec![
+            console_entry("**Look up an id from search.** …"),
+            console_entry("**List records that point here.** …"),
+            entry(
+                DataUseTarget::Unscoped,
+                DataOp::Read,
+                "q",
+                "Walk todos, tasks and tags in one query.",
+            ),
+            entry(
+                DataUseTarget::Unscoped,
+                DataOp::Read,
+                "q",
+                "Rebuild the search index.",
+            ),
+        ];
+        let rows = unscoped_rows(&entries, &ctx());
+        let reach: Vec<_> = rows.iter().map(|r| r.reach.clone().unwrap()).collect();
+        assert_eq!(reach[0].label, EVERY_SCHEMA);
+        assert!(reach[0].user_data);
+        assert!(rows[0].console);
+        assert_eq!(reach[1].label, CONNECTED_SCHEMAS);
+        assert!(!reach[1].user_data);
+        assert_eq!(reach[2].label, "todo, task, tag");
+        assert!(reach[2].user_data);
+        assert!(!rows[2].console);
+        assert_eq!(reach[3].label, NOT_DECLARED);
+        assert!(!reach[3].user_data);
     }
 }
