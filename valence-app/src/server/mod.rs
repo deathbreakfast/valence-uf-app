@@ -167,7 +167,7 @@ mod ownership_row_parse_tests {
     }
 
     #[test]
-    fn transfer_row_non_string_timestamp_stringifies() {
+    fn transfer_row_numeric_timestamp_becomes_rfc3339() {
         let t = transfer_row_from_value(serde_json::json!({
             "id": "t2",
             "from_owner_id": "a",
@@ -178,7 +178,7 @@ mod ownership_row_parse_tests {
             "transferred_by": "sys",
         }))
         .unwrap();
-        assert_eq!(t.transferred_at, "42");
+        assert_eq!(t.transferred_at, "1970-01-01T00:00:42Z");
     }
 
     #[test]
