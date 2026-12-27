@@ -268,8 +268,8 @@ async fn record_links(
     for conn in &meta.schema.connections {
         let ids: Vec<String> = if let Some(edge_table) = conn.edge_table.as_deref() {
             let from = valence::RecordId::new(table, entity_id);
-            viewer_v
-                .get_many_to_many_target_record_ids(
+            valence::Valence::get_many_to_many_target_record_ids(
+                    viewer_v,
                     &from,
                     edge_table,
                     valence::use_!(r#"**Show a record on its detail page.** On a record's page in the **Valence console**, we **list the ids of the records it links to** through a many-to-many connection, so each related record shows as its own link. Opening one applies that record's read policy."#),
@@ -383,16 +383,14 @@ async fn load_inverse_connections(
     let mut results = Vec::new();
 
     for inv in &schema.inverse_connections {
-        let query = QueryCore::new(inv.from_table.clone())
+        let ids: Vec<valence::IdOnlyRecord> = QueryCore::new(inv.from_table.clone())
             .select(vec!["id".to_string()])
             .where_record(
                 inv.from_field.clone(),
                 RecordPredicate::Equals(target_rid.clone()),
             )
             .order_by("id".to_string(), SortDirection::Desc)
-            .limit(10);
-
-        let ids: Vec<valence::IdOnlyRecord> = query
+            .limit(10)
             .execute(
                 viewer_v,
                 valence::use_!(r#"**List records that point here.** On a record's page in the **Valence console**, we **find records in other schemas whose connections point at it**, so the page can link to each one. Only their ids show here; opening one applies that record's read policy."#),

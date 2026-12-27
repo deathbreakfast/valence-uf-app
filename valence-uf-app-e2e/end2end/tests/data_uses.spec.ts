@@ -18,7 +18,7 @@ const PURPOSE = {
   hopRelate: "Todo relate tag",
   hopUnrelate: "Todo unrelate tag",
   // `valence-app/src/server/entities.rs`: the console's own use, reached through the host graph.
-  appEntityExists: "check that the record id exists",
+  appEntityExists: "load it under their own read policy",
   // `probe/`: crates outside the e2e host that the host links or declares as inventory deps.
   probeProductRead: "a crate outside the workspace reaches the catalog",
   probeWorkerUpdate: "an out-of-process binary reaches the catalog",
@@ -159,14 +159,15 @@ test.describe("pw-valence-data-uses", () => {
     await expect(panel.getByText(`via ${TRAIT_PERMISSION_PRINCIPAL}`)).toBeVisible();
   });
 
-  test("TM-UI-S-6 schema with no uses empty state", async ({ page }) => {
+  test("TM-UI-S-6 schema with no product uses lists only console reads", async ({ page }) => {
     await seedAuth(page, "admin");
     await openSchemaDataUses(page, EMPTY_SCHEMA);
 
     const panel = page.getByTestId("valence-schema-data-uses");
-    await expect(panel.getByText("No declared uses")).toBeVisible({
-      timeout: 60_000,
-    });
+    const rows = panel.getByTestId("valence-data-use-row");
+    await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+    const count = await rows.count();
+    await expect(panel.getByTestId("valence-data-use-console")).toHaveCount(count);
     await expect(panel.getByText(PURPOSE.schemaUser)).toHaveCount(0);
     await expect(panel.getByText(PURPOSE.traitPrincipal)).toHaveCount(0);
     await expect(panel.getByText(PURPOSE.hopOwner)).toHaveCount(0);
@@ -521,7 +522,7 @@ test.describe("pw-valence-data-uses", () => {
     await expect(
       page
         .getByTestId("help-step-valence-schema-data-uses")
-        .getByText("Referenced rows name the Source schema"),
+        .getByText("Referenced rows name the schema the read started from"),
     ).toBeVisible();
   });
 

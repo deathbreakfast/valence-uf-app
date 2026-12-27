@@ -180,6 +180,13 @@ pub(crate) fn viewer_user_id(viewer_v: &valence::Valence) -> Option<String> {
     }
 }
 
+/// Whether the viewer is the user `user_id`. Session actors may carry a `user:` prefix.
+pub(crate) fn viewer_is_user(viewer_v: &valence::Valence, user_id: &str) -> bool {
+    use super::my_data::bare_record_id;
+    viewer_user_id(viewer_v)
+        .is_some_and(|viewer| bare_record_id("user", &viewer) == bare_record_id("user", user_id))
+}
+
 /// Load a user's `user` and Lepton `user_profile` rows under the viewer's own Valence and
 /// build the owner card's name, handle and email from the fields their policies allow.
 ///
@@ -331,7 +338,7 @@ pub(crate) async fn build_owner_from_ownership(
         )
     };
 
-    let is_viewer = owner_kind == "user" && viewer_user_id(viewer_v).as_deref() == Some(&owner_id);
+    let is_viewer = owner_kind == "user" && viewer_is_user(viewer_v, &owner_id);
     let role = format!("{} · {}", owner_kind, ownership_status);
 
     Owner {

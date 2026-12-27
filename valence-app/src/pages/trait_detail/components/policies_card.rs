@@ -28,12 +28,7 @@ pub fn TraitPoliciesCard(policies: Option<SchemaPrivacyCardData>) -> impl IntoVi
         let rows = rows
             .into_iter()
             .map(|r| {
-                let allows = r
-                    .policy
-                    .description
-                    .clone()
-                    .filter(|d| !d.trim().is_empty())
-                    .unwrap_or_else(|| policy_allows(&r.action, &r.bucket, &r.policy.name));
+                let allows = policy_allows(&r.action, &r.bucket, &r.policy.name);
                 view! {
                     <TableRow attr:data-testid="valence-trait-policy-row">
                         <TableCell><Body1>{action_words(&r.action)}</Body1></TableCell>
