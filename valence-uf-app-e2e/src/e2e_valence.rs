@@ -224,7 +224,7 @@ async fn bootstrap_valence_fixtures(
     system: &Valence,
     admin: &Valence,
 ) -> anyhow::Result<FixtureIds> {
-    // ValenceIterRun is SYSTEM_ONLY — seed as System (same as platform workers).
+    // Seed iter runs as System (same as platform workers).
     let iter_run_id = uuid::Uuid::new_v4().to_string();
     let row = ValenceIterRun::new(
         E2E_ITER_NAME.to_string(),
@@ -243,6 +243,8 @@ async fn bootstrap_valence_fixtures(
             user_id: "admin".into(),
         })
         .unwrap_or_else(|_| "\"unknown\"".into()),
+        None,
+        None,
         None,
     )
     .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -570,6 +572,8 @@ async fn seed_iter_run(
             user_id: initiated_by.into(),
         })
         .unwrap_or_else(|_| "\"unknown\"".into()),
+        None,
+        None,
         None,
     )
     .map_err(|e| anyhow::anyhow!("{e}"))?;

@@ -737,32 +737,24 @@ pub async fn delete_entity_queue(
             return Err(super::helpers::not_found_error("Unknown schema"));
         };
         let eid = normalize_entity_id_for_lookup(entity_id);
-        let run_id = valence::admin_entity_delete::queue_delete_entity_returning_run_id(
-            table.as_str(),
-            &eid,
-            &v,
-        )
-        .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?
-        .ok_or_else(|| {
-            super::helpers::validation_message(
-                "This record is already being deleted, or it's gone.",
+        let meta = valence::admin_entity_delete::DeletionRequestMeta {
+            reason: Some(reason),
+            ticket,
+        };
+        let run_id =
+            valence::admin_entity_delete::queue_delete_entity_returning_run_id_with_request(
+                table.as_str(),
+                &eid,
+                &meta,
+                &v,
             )
-        })?;
-        // The pinned valence has no queue-with-request call yet, so the request details go on
-        // in a second write. If it fails, say plainly that the deletion is queued anyway.
-        let due_at = chrono::Utc::now() + chrono::Duration::days(DELETION_DUE_DAYS);
-        valence::deletion::DeletionService::merge_run(
-            &run_id,
-            serde_json::json!({ "reason": reason, "ticket": ticket, "due_at": due_at }),
-            &v,
-        )
-        .await
-        .map_err(|e| {
-            super::helpers::io_error(format!(
-                "The deletion is queued as run {run_id}, but its reason wasn't saved: {e}"
-            ))
-        })?;
+            .await
+            .map_err(|e| super::helpers::io_error(format!("{e}")))?
+            .ok_or_else(|| {
+                super::helpers::validation_message(
+                    "This record is already being deleted, or it's gone.",
+                )
+            })?;
         Ok(run_id)
     }
     #[cfg(not(feature = "ssr"))]

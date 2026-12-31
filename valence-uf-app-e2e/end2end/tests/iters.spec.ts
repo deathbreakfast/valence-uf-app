@@ -99,11 +99,10 @@ test.describe("pw-valence-iters", () => {
 
     await cancel.click();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel run" }).click();
-    // Iter run rows only take System writes and valence-platform has no cancel API yet, so a
-    // user actor's cancel is refused upstream. Either way the result shows at once.
-    await expect(
-      page.getByTestId("valence-iter-run-cancel-result").or(page.getByTestId("valence-action-error")),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("valence-iter-run-cancel-result")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("valence-action-error")).toHaveCount(0);
   });
 
   test("pw-iter-run-cancel-hidden-without-admin", async ({ page }) => {

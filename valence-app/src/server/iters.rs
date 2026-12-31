@@ -306,6 +306,8 @@ pub async fn run_iter_on_entity(
             Utc::now(),
             initiated_by,
             Some(entity_id.clone()),
+            None,
+            None,
         )
         .map_err(|e| super::helpers::io_error(format!("{e}")))?;
         ValenceIterRun::upsert(
@@ -529,7 +531,7 @@ pub async fn cancel_iter_run(run_id: String) -> Result<(), ServerFnError> {
     #[cfg(feature = "ssr")]
     {
         use higgs::Higgs;
-        use valence_platform::{ValenceIterRunMutable, ValenceIterRunStatus};
+        use valence_platform::iter::run_service::IterService;
 
         validate_run_id(&run_id).map_err(super::helpers::validation_error)?;
         let ctx = Higgs::from_request().await?;
@@ -537,18 +539,10 @@ pub async fn cancel_iter_run(run_id: String) -> Result<(), ServerFnError> {
         let v = ctx
             .valence()
             .map_err(|e| super::helpers::io_error(format!("{e}")))?;
-        ValenceIterRunMutable::get(
-            &run_id,
-            &v,
-            valence::use_!(r#"In **Valence operator iter runs**, we **load the iter run as a mutable builder** so it can be marked cancelled. Callers allowed for **Valence operator iter runs** use the updated data."#),
-        )
-        .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?
-        .set_status(ValenceIterRunStatus::Cancelled)
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?
-        .commit()
-        .await
-        .map_err(|e| super::helpers::io_error(format!("{e}")))?;
+        let by = serde_json::to_value(v.actor()).unwrap_or(serde_json::Value::Null);
+        IterService::cancel_run(&run_id, by, &v)
+            .await
+            .map_err(|e| super::helpers::io_error(format!("{e}")))?;
         Ok(())
     }
     #[cfg(not(feature = "ssr"))]
