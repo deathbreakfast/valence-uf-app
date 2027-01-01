@@ -5923,7 +5923,7 @@ dependencies = [
 [[package]]
 name = "uf-valence"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "uf-valence-backend-mem",
  "uf-valence-backend-sqlite",
@@ -5934,7 +5934,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-mem"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "serde_json",
@@ -5945,7 +5945,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-sql"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "serde",
  "serde_json",
@@ -5960,7 +5960,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-backend-sqlite"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "serde_json",
@@ -5974,7 +5974,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-codegen"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "anyhow",
  "prettyplease",
@@ -5988,7 +5988,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-core"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6007,7 +6007,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-data-use-scan"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "cargo_metadata",
  "ignore",
@@ -6020,7 +6020,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-macros"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6031,7 +6031,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-schema-dsl"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6041,7 +6041,7 @@ dependencies = [
 [[package]]
 name = "uf-valence-telemetry"
 version = "0.1.5"
-source = "git+https://github.com/deathbreakfast/valence?branch=feat%2Fusability-pass-one#ecde60cba9602f738d175b5c43e5e08fe0196703"
+source = "git+https://github.com/unified-field-dev/valence?branch=main#ecde60cba9602f738d175b5c43e5e08fe0196703"
 dependencies = [
  "serde_json",
 ]
@@ -6218,7 +6218,7 @@ dependencies = [
 [[package]]
 name = "valence-platform"
 version = "0.1.0"
-source = "git+https://github.com/deathbreakfast/valence-platform?branch=agent%2Fux-val-me-fu2#81f7aa843147b006daf07897cc1e6c76593c0fd4"
+source = "git+https://github.com/deathbreakfast/valence-platform?branch=agent%2Fvalence-uf-a-fub-1843#01b2ccbdc158ec8a819607f8b09ccb3f588c1e87"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6819,53 +6819,3 @@ dependencies = [
  "log",
  "simd-adler32",
 ]
-
-[[patch.unused]]
-name = "uf-valence"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-backend-mem"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-backend-sql"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-backend-sqlite"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-codegen"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-core"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-data-use-scan"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-macros"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-schema-dsl"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
-
-[[patch.unused]]
-name = "uf-valence-telemetry"
-version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/valence?branch=main#fd0fd2d34abce28118bb7a8898572ae0a1f554c1"
